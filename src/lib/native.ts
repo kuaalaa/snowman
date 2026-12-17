@@ -1,7 +1,8 @@
-import type { Attachment, Document, Message, Model, Workspace } from './model'
+import type { Provider } from './providers'
+import type { Attachment, Document, Message, Workspace } from './model'
 
 type ResultMap = {
-  list_models: Model[]
+  has_credential: boolean
   load_workspace: { revision: number; data: Workspace | null }
   save_workspace: number
   choose_project: string | null
@@ -24,9 +25,9 @@ type ResultMap = {
   build_info: { version: string; os: string; arch: string; database: string }
 }
 
-type ChatRequest = { protocol?: Model['protocol']; model: string; instructions: string; turns: Pick<Message, 'role' | 'content'>[] }
+type ChatRequest = { provider: Provider; model: string; instructions: string; turns: Pick<Message, 'role' | 'content'>[] }
 type InputMap = {
-  list_models: undefined
+  has_credential: { provider: string }
   load_workspace: undefined
   save_workspace: { revision: number; data: Workspace }
   choose_project: { create: boolean }
@@ -64,7 +65,7 @@ export async function invoke<K extends keyof ResultMap>(command: K, args: InputM
   return window.__TAURI__.core.invoke<ResultMap[K]>(command, args)
 }
 export async function stream(id: string, request: ChatRequest, receive: (token: string) => void) {
-  if (!window.__TAURI__) throw new Error('Open snowman desktop to connect to OpenCode.')
+  if (!window.__TAURI__) throw new Error('Open snowman desktop to send messages.')
   return invoke('stream_chat', { id, request, channel: new window.__TAURI__.core.Channel(receive) })
 }
 export const errorText = (error: unknown) => error instanceof Error ? error.message : String(error)

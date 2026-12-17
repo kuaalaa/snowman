@@ -1,3 +1,4 @@
+import { selectedModel, providers } from '../lib/providers'
 import { ModelPicker } from '../components/ModelPicker'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Logo } from '../components/Icon'
@@ -6,9 +7,9 @@ import { errorText, invoke, native } from '../lib/native'
 
 type Account = 'opencode' | 'anthropic' | 'openai' | 'codex'
 const accounts: { id: Account; title: string; detail: string }[] = [
-  { id: 'opencode', title: 'OpenCode Console', detail: 'API key for chat and the selected OpenCode model.' },
-  { id: 'anthropic', title: 'Anthropic', detail: 'Connect and verify an Anthropic API key independently.' },
-  { id: 'codex', title: 'Codex', detail: 'Browser sign-in through the official Codex CLI and OS keyring.' },
+  { id: 'opencode', title: 'OpenCode Console', detail: 'Console API key for DeepSeek V4.1 Flash.' },
+  { id: 'anthropic', title: 'Anthropic', detail: 'Anthropic API key for Claude chat.' },
+  { id: 'codex', title: 'Codex', detail: 'Sign in through the Codex CLI to use GPT models.' },
   { id: 'openai', title: 'OpenAI API', detail: 'Separate API key for recorded dictation.' },
 ]
 const categories = ['General', 'Appearance', 'AI and models', 'Accounts', 'Voice', 'Agent', 'Keyboard shortcuts', 'Advanced', 'About']
@@ -39,10 +40,12 @@ export function Settings({ values, change, area, setArea }: { values: Values; ch
       <Row label="Opacity"><Range min={0.05} max={0.65} step={0.01} value={values.opacity} change={opacity => change({ opacity })} /></Row>
     </>,
     'AI and models': <>
-      <Row label="Provider" detail="OpenCode Console">OpenCode</Row>
-      <Row label="Chat model" detail="Access and billing depend on your OpenCode account."><ModelPicker settings={values} change={change} /></Row>
-      <Row label="Model ID" detail="Manual IDs use Chat Completions. Choose from the list for other API formats."><input value={values.model} onChange={e => change({ model: e.target.value, selection: undefined })} /></Row>
-      <div className="actions"><button onClick={() => change({ model: baseSettings.model, selection: undefined })}>Restore default model</button><button onClick={() => setArea('Accounts')}>OpenCode account</button></div>
+      <Row label="Chat model" detail="Browse all providers. Access and billing depend on the selected account.">
+        <ModelPicker settings={values} change={change} configure={() => setArea('Accounts')} />
+      </Row>
+      <Row label="Provider" detail={values.model}>{providers[selectedModel(values)?.provider ?? 'opencode']}</Row>
+      {!selectedModel(values) && <p>Choose a new model. This previous OpenCode selection is no longer offered.</p>}
+      <div className="actions"><button onClick={() => change({ model: baseSettings.model, selection: undefined })}>Restore default model</button><button onClick={() => setArea('Accounts')}>Manage accounts</button></div>
     </>,
     Accounts: <>{accounts.map(account => <AccountRow key={account.id} account={account} />)}</>,
     Voice: <>

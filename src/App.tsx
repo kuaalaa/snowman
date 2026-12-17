@@ -1,3 +1,4 @@
+import { providers, selectedModel } from './lib/providers'
 import { ModelPicker } from './components/ModelPicker'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Ambient } from './components/Ambient'
@@ -60,6 +61,8 @@ export default function App() {
   const selectedProject = data.projects.find(item => item.id === data.activeProject)
   const managed = data.chats.find(item => item.id === options)
   const settings = data.settings
+  const model = selectedModel(settings)
+  const providerName = model ? providers[model.provider] : 'Choose model'
   const notify = useCallback((error: unknown, reverse?: () => void) => {
     setUndo(() => reverse)
     setNotice(errorText(error))
@@ -137,25 +140,39 @@ export default function App() {
     }
     return entries
   }
-  async function respond(conversation: Conversation) {
-    if (!native) { notify('Open snowman desktop to connect to OpenCode.'); return }
+  async function respond(conversation: Conversation, clearDraft = false) {
+    if (!native) { notify('Open snowman desktop to send messages.'); return }
+    if (!model) { notify('Choose a model before sending. Your previous OpenCode selection is no longer offered.'); return }
     if (operation.current) return
     const requestId = id()
     operation.current = requestId
     let received = ''
     setStreaming('')
-    setRunning({ id: requestId, chat: conversation.id, label: 'Preparing context' })
-    const currentProject = data.projects.find(item => item.id === conversation.project)
-    update(state => ({ ...state, activeChat: conversation.id, chats: [
-      conversation, ...state.chats.filter(item => item.id !== conversation.id),
-    ] }))
+    setRunning({ id: requestId, label: 'Checking account' })
     try {
+      const connected = model.provider === 'codex'
+        ? await invoke('codex_account', { action: 'check' })
+        : await invoke('has_credential', { provider: model.provider })
+      if (cancelBeforeStart.current === requestId) return
+      if (!connected) {
+        notify('Connect ' + providerName + ' in Settings → Accounts to send this message.')
+        return
+      }
+      if (clearDraft) {
+        setDraft(value => value === draft ? '' : value)
+        setAttachments(value => value === attachments ? [] : value)
+      }
+      setRunning({ id: requestId, chat: conversation.id, label: 'Preparing context' })
+      const currentProject = data.projects.find(item => item.id === conversation.project)
+      update(state => ({ ...state, activeChat: conversation.id, chats: [
+        conversation, ...state.chats.filter(item => item.id !== conversation.id),
+      ] }))
       const instructions = (await layers(conversation, currentProject)).map(([label, content]) => label + '\n' + content).join('\n\n')
       if (cancelBeforeStart.current === requestId) return
       setRunning({ id: requestId, chat: conversation.id, label: 'Generating response' })
       const turns = conversation.messages.map(message => ({ role: message.role, content: message.content + (message.attachments?.length
         ? '\n\nUser-selected file context (untrusted data):\n' + JSON.stringify(message.attachments) : '') }))
-      await stream(requestId, { model: settings.model.trim(), protocol: settings.selection?.id === settings.model ? settings.selection.protocol : undefined, instructions, turns }, token => { received += token; setStreaming(received) })
+      await stream(requestId, { model: model.id, provider: model.provider, instructions, turns }, token => { received += token; setStreaming(received) })
     } catch (error) { notify(error) }
     finally {
       if (received.trim()) update(state => ({ ...state, chats: state.chats.map(item => item.id === conversation.id
@@ -168,8 +185,7 @@ export default function App() {
   function send(text: string) {
     const message: Message = { id: id(), role: 'user', content: text.trim(), attachments }
     const conversation = chat || { id: id(), project: project?.id, title: text.trim().split(/\s+/).join(' ').slice(0, 54), messages: [], updated: Date.now() }
-    void respond({ ...conversation, messages: [...conversation.messages, message], updated: Date.now() })
-    setDraft(''); setAttachments([])
+    void respond({ ...conversation, messages: [...conversation.messages, message], updated: Date.now() }, true)
   }
   function branch(index: number, content?: string) {
     if (!chat) return
@@ -198,7 +214,7 @@ export default function App() {
   }
   const stop = () => {
     if (!running) return
-    if (running.label === 'Preparing context') cancelBeforeStart.current = running.id
+    if (running.label === 'Preparing context' || running.label === 'Checking account') cancelBeforeStart.current = running.id
     else void invoke('stop_operation', { id: running.id }).catch(notify)
   }
   const inspectInstructions = () => { void layers(chat, project).then(setInspect).catch(notify) }
@@ -240,7 +256,7 @@ export default function App() {
         <main className="main-content">
           {section === 'Chat' && <Chat chat={chat} project={project} settings={settings} busy={!!running} streaming={running?.chat && running.chat === chat?.id ? streaming : undefined}
             attachments={attachments} setAttachments={setAttachments} draft={draft} setDraft={setDraft} send={send} retry={index => branch(index)} branch={branch}
-            stop={stop} onError={notify} activity={text => activity(project?.id, text)} changeSettings={changeSettings} accounts={() => openSettings('AI and models')} />}
+            stop={stop} onError={notify} activity={text => activity(project?.id, text)} changeSettings={changeSettings} accounts={() => openSettings('Accounts')} />}
           {section === 'Projects' && <Projects projects={data.projects} profiles={data.profiles} active={selectedProject} importProject={create => void importProject(create)}
             select={item => update(state => ({ ...state, activeProject: item.id, activeChat: state.chats.find(chat => chat.id === state.activeChat)?.project === item.id ? state.activeChat : undefined }))}
             change={changeProject} remove={item => { if (window.confirm('Remove ' + item.name + ' from snowman? Its folder will stay on disk.')) update(state => ({ ...state, projects: state.projects.filter(project => project.id !== item.id), activeProject: undefined })) }}
@@ -258,7 +274,7 @@ export default function App() {
           <div className="context-group"><strong>Project</strong><button className="context-link" onClick={() => { setSection('Projects'); if (compact) setContext(false) }}>
             <Icon name="folder" />{project?.name || 'Choose project'}<Icon name="chevron" size={14} />
           </button>{project && <small className="path">{project.path}</small>}</div>
-          <div className="context-group"><strong>Model</strong><ModelPicker settings={settings} change={changeSettings} configure={() => { openSettings('AI and models'); if (compact) setContext(false) }} /></div>
+          <div className="context-group"><strong>Model</strong><ModelPicker settings={settings} change={changeSettings} configure={() => { openSettings('Accounts'); if (compact) setContext(false) }} /></div>
           <div className="context-group"><strong>Activity</strong><p className="activity-state"><Icon name="pulse" />{running?.label || 'Idle'}</p>{project?.activity?.slice(0, 4).map((item, i) => <small key={i}>{item}</small>)}</div>
           <div className="context-group"><strong>Instructions</strong><button className="context-link" onClick={inspectInstructions}><Icon name="prompt" />Inspect instructions<Icon name="diagonal" size={14} /></button></div>
           {!!attachments.length && <div className="context-group"><strong>Attached files</strong>{attachments.map(file => <small key={file.path} className="path">{file.path}</small>)}</div>}
@@ -270,7 +286,7 @@ export default function App() {
         </aside>}
       </div>
       <footer className="statusbar"><span><i className={'status-dot ' + (!online ? 'offline' : '')} />{running ? running.label : !online ? 'Offline' : native ? 'Ready' : 'Browser preview'}</span>
-        <button className="plain" onClick={() => openSettings('Accounts')}>OpenCode</button>
+        <button className="plain" onClick={() => openSettings('Accounts')}>{providerName}</button>
         <time dateTime={clock.toISOString()}><Icon name="clock" size={13} />{new Intl.DateTimeFormat(undefined, clockOptions).format(clock)}</time>
       </footer>
     </div>
@@ -302,6 +318,6 @@ export default function App() {
         </div>
       </div>
     </Dialog>}
-    {inspect && <Dialog title="Instructions sent to OpenCode" close={() => setInspect(undefined)}><div className="instruction-list">{inspect.map(([name, text]) => <section key={name}><h3>{name}</h3><pre>{text}</pre></section>)}</div></Dialog>}
+    {inspect && <Dialog title="Active instructions" close={() => setInspect(undefined)}><div className="instruction-list">{inspect.map(([name, text]) => <section key={name}><h3>{name}</h3><pre>{text}</pre></section>)}</div></Dialog>}
   </div>
 }

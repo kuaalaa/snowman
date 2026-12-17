@@ -80,7 +80,7 @@ export function Chat(props: Props) {
       </div>}
     </div>
     <div className="compose-area">
-      {!native && <div className="desktop-note">Desktop runtime required for OpenCode and project files.</div>}
+      {!native && <div className="desktop-note">Desktop runtime required for chat and project files.</div>}
       <form className="composer" onSubmit={event => { event.preventDefault(); if (!busy && draft.trim()) send(draft) }}>
         {!!attachments.length && <div className="chips">{attachments.map(item => <span key={item.path}>{basename(item.path)}<button type="button" className="icon" title="Remove attachment" aria-label={'Remove ' + basename(item.path)} onClick={() => setAttachments(attachments.filter(file => file.path !== item.path))}><Icon name="close" size={12} /></button></span>)}</div>}
         <textarea ref={textarea} aria-label="Message" placeholder="Describe a task or ask a question…" rows={2} value={draft} onChange={event => setDraft(event.target.value)}

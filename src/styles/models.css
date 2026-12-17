@@ -34,3 +34,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .model-menu[open] { animation: enter 120ms ease-out; }
 }
+.provider-filters { display: flex; padding: 8px 10px 4px; gap: 3px; }
+.provider-filters button { flex: 1 0 auto; min-height: 28px; background: none; border: none; font-size: 12px; color: var(--muted); padding: 4px 7px; }
+.provider-filters button[aria-pressed=true] { background: var(--selected); color: var(--ink); font-weight: 580; }
+.provider-heading { font-size: 11px; font-weight: 580; color: var(--muted); padding: 10px 10px 5px; }
+.provider-heading:not(:first-child) { margin-top: 5px; border-top: 1px solid var(--line); }
+#models button { padding: 8px 10px; }

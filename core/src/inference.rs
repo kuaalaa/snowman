@@ -1,5 +1,5 @@
 use crate::accounts::{checked, client, key, CONSOLE_CHAT};
-use crate::catalog::{valid_id, Protocol};
+use crate::catalog::Provider;
 use anyhow::{bail, ensure, Context, Result};
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -18,8 +18,7 @@ pub struct Turn {
 #[serde(rename_all = "camelCase")]
 pub struct Request {
     model: String,
-    #[serde(default)]
-    protocol: Protocol,
+    provider: Provider,
     instructions: String,
     turns: Vec<Turn>,
 }
@@ -30,8 +29,8 @@ pub async fn stream(
     mut emit: impl FnMut(&str) -> Result<()>,
 ) -> Result<()> {
     ensure!(
-        valid_id(&request.model),
-        "Enter an OpenCode Console model ID"
+        request.provider.accepts(&request.model),
+        "Choose a model from the provider list"
     );
     ensure!(
         request
@@ -45,11 +44,34 @@ pub async fn stream(
             <= 2 * 1024 * 1024,
         "Request exceeds the context limit"
     );
-    let secret = tokio::task::spawn_blocking(|| key("opencode"))
-        .await??
-        .context("Connect your OpenCode Console API key in Settings → Accounts")?;
-    let (url, payload) = request.payload();
-    let request = client()?.post(url).bearer_auth(secret).json(&payload);
+    let request = match request.provider {
+        Provider::Codex => {
+            let prompt = serde_json::to_vec(&json!({
+                "instructions": request.instructions, "conversation": request.turns,
+                "task": "Answer the last user turn. Use only the supplied context. Do not use tools."
+            }))?;
+            return crate::codex::run(&request.model, prompt, cancel, emit).await;
+        }
+        Provider::Anthropic => {
+            let secret = tokio::task::spawn_blocking(|| key("anthropic"))
+                .await??
+                .context("Connect Anthropic in Settings → Accounts")?;
+            client()?.post("https://api.anthropic.com/v1/messages")
+                .header("x-api-key",secret).header("anthropic-version","2023-06-01")
+                .json(&json!({"model":request.model,"system":request.instructions,"messages":request.turns,"max_tokens":8192,"stream":true}))
+        }
+        Provider::Opencode => {
+            let secret = tokio::task::spawn_blocking(|| key("opencode"))
+                .await??
+                .context("Connect OpenCode in Settings → Accounts")?;
+            let mut messages = vec![json!({"role":"system","content":request.instructions})];
+            messages.extend(request.turns.iter().map(|turn| json!(turn)));
+            client()?
+                .post(CONSOLE_CHAT)
+                .bearer_auth(secret)
+                .json(&json!({"model":request.model,"messages":messages,"stream":true}))
+        }
+    };
     let response = tokio::select! {
         _ = cancel.cancelled() => return Ok(()),
         response = request.send() => checked(response)?,
@@ -126,45 +148,6 @@ pub async fn transcribe(audio: Vec<u8>, mime: &str) -> Result<String> {
         .and_then(Value::as_str)
         .context("No transcript returned")?
         .to_owned())
-}
-
-impl Request {
-    fn payload(&self) -> (String, Value) {
-        let model = &self.model;
-        let system = &self.instructions;
-        let turns = &self.turns;
-        match self.protocol {
-            Protocol::ChatCompletions => {
-                let mut messages = vec![json!({"role":"system","content":system})];
-                messages.extend(turns.iter().map(|turn| json!(turn)));
-                (
-                    CONSOLE_CHAT.into(),
-                    json!({"model":model, "messages":messages, "stream":true}),
-                )
-            }
-            Protocol::Responses => (
-                "https://opencode.ai/inference/openai/v1/responses".into(),
-                json!({"model":model,"instructions":system,"input":turns,"stream":true,"store":false}),
-            ),
-            Protocol::Messages => (
-                "https://opencode.ai/inference/anthropic/v1/messages".into(),
-                json!({"model":model,"system":system,"messages":turns,"max_tokens":8192,"stream":true}),
-            ),
-            Protocol::GenerateContent => {
-                let contents: Vec<_> = turns
-                    .iter()
-                    .map(|turn| {
-                        json!({
-                            "role": if turn.role == "assistant" { "model" } else { "user" },
-                            "parts":[{"text":turn.content}]
-                        })
-                    })
-                    .collect();
-                (format!("https://opencode.ai/inference/google/v1beta/models/{model}:streamGenerateContent?alt=sse"),
-                    json!({"systemInstruction":{"parts":[{"text":system}]},"contents":contents}))
-            }
-        }
-    }
 }
 
 fn process_event(event: &Value, emit: &mut impl FnMut(&str) -> Result<()>) -> Result<bool> {

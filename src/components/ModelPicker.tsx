@@ -1,19 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import useSWR from 'swr'
-import { Check, ChevronDown, Layers, RefreshCw, Search, Settings2 } from 'lucide-react'
-import { errorText, invoke } from '../lib/native'
-import { baseSettings, type Model, type Settings } from '../lib/model'
-import { Skeleton } from './Winter'
+import { Fragment } from 'react'
+import { Check, ChevronDown, Layers, Search, Settings2 } from 'lucide-react'
+import { models, providers, selectedModel, type Model, type Provider } from '../lib/providers'
+import type { Settings } from '../lib/model'
 
 type Props = {
   settings: Settings
   change: (patch: Partial<Settings>) => void
   configure?: () => void
-}
-
-function label(settings: Settings) {
-  if (settings.model === baseSettings.model) return 'DeepSeek V4.1 Flash'
-  return settings.selection?.id === settings.model ? settings.selection.name : settings.model || 'Select model'
 }
 
 export function ModelPicker(props: Props) {
@@ -22,33 +16,34 @@ export function ModelPicker(props: Props) {
   return <>
     <button className="model-button" ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open}
       title={'Choose model · ' + props.settings.model} onClick={() => setOpen(true)}>
-      <Layers size={15} /><span>{label(props.settings)}</span><ChevronDown size={13} />
+      <Layers size={15} /><span>{selectedModel(props.settings)?.name ?? 'Choose model'}</span><ChevronDown size={13} />
     </button>
     {open && trigger.current && <ModelMenu {...props} anchor={trigger.current} close={() => setOpen(false)} />}
   </>
 }
 
 const normalize = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
-const count = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+const filters = ['all', 'opencode', 'codex', 'anthropic'] as const
 
 function ModelMenu({ anchor, close, settings, change, configure }: Props & {anchor: HTMLButtonElement; close: () => void}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
-  const { data, error, mutate, isValidating } = useSWR('opencode-chat-models', () => invoke('list_models', undefined),
-    { revalidateOnFocus: false, dedupingInterval: 60000, shouldRetryOnError: false })
-  const priority = [settings.model, ...(settings.recentModels ?? []), baseSettings.model]
+  const [filter, setFilter] = useState<Provider | 'all'>('all')
+  const selected = selectedModel(settings)
+  const priority = [settings.model, ...(settings.recentModels ?? [])]
   const rank = (m: Model) => priority.includes(m.id) ? priority.indexOf(m.id) : priority.length
-  const matches = (data ?? []).filter(m => normalize(m.name + ' ' + m.id).includes(normalize(query)))
-    .sort((a,b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'en', { numeric: true }))
+  const matches = models.filter(m => (filter === 'all' || filter === m.provider)
+    && query.trim().split(/\s+/).every(word => normalize([providers[m.provider], m.name, m.id].join(' ')).includes(normalize(word))))
+    .sort((a,b) => filters.indexOf(a.provider) - filters.indexOf(b.provider) || rank(a) - rank(b))
   const current = Math.min(index, matches.length - 1)
 
   useLayoutEffect(() => {
     const panel = dialog.current!
     function position() {
       const box = anchor.getBoundingClientRect()
-      const height = Math.min(422, window.innerHeight - 32)
+      const height = Math.min(478, window.innerHeight - 32)
       const above = box.top - 10
       const below = window.innerHeight - box.bottom - 10
       const space = Math.max(above, below)
@@ -86,22 +81,27 @@ function ModelMenu({ anchor, close, settings, change, configure }: Props & {anch
               document.getElementById('model-' + next)?.scrollIntoView({ block: 'nearest' })
             }
           }} />
-        <button className="icon" type="button" title="Refresh models" aria-label="Refresh models" disabled={isValidating} onClick={() => void mutate()}><RefreshCw size={14} /></button>
+        <kbd>Esc</kbd>
       </div>
-      {error && <p role="alert">{errorText(error)}</p>}
-      {!data && !error && <Skeleton label="Loading models" />}
-      <div id="models" role="listbox" aria-label="OpenCode chat models">
-        {data && !matches.length && <p>No matching models</p>}
-        {matches.map((model, i) => <button type="button" key={model.id} role="option" id={'model-' + i}
-          className={i === current ? 'highlighted' : ''} tabIndex={-1} aria-selected={model.id === settings.model}
-          title={model.id} onPointerMove={() => setIndex(i)} onClick={() => select(model)}>
-          <span>{model.name}</span>
-          {model.context && <small title={model.context.toLocaleString() + ' context tokens'}>{count.format(model.context)}</small>}
-          {model.id === settings.model && <Check size={15} />}
-        </button>)}
+      <div className="provider-filters" role="group" aria-label="Filter by provider">
+        {filters.map(id => <button type="button" key={id} aria-pressed={filter === id} onClick={() => {
+          setFilter(id); setIndex(0); setQuery(''); input.current?.focus(); document.getElementById('models')?.scrollTo(0, 0)
+        }}>{id === 'all' ? 'All' : providers[id]}</button>)}
       </div>
-      <footer><span>OpenCode{data && ' · ' + matches.length + ' models'}</span>
-        {configure && <button type="button" className="plain" onClick={() => { close(); configure() }}><Settings2 size={14} />Model settings</button>}
+      <div id="models" role="listbox" aria-label="Chat models">
+        {!matches.length && <p>No matching models</p>}
+        {matches.map((model, i) => <Fragment key={model.id}>
+          {matches[i - 1]?.provider !== model.provider && <div className="provider-heading" role="presentation">{providers[model.provider]}</div>}
+          <button type="button" role="option" id={'model-' + i} aria-label={providers[model.provider] + ' ' + model.name}
+            className={i === current ? 'highlighted' : ''} tabIndex={-1} aria-selected={model.id === selected?.id}
+            title={model.id} onPointerMove={() => setIndex(i)} onClick={() => select(model)}>
+            <span>{model.name}</span>
+            {model.id === selected?.id && <Check size={15} />}
+          </button>
+        </Fragment>)}
+      </div>
+      <footer><span>{matches.length} {matches.length === 1 ? 'model' : 'models'}</span>
+        {configure && <button type="button" className="plain" onClick={() => { close(); configure() }}><Settings2 size={14} />Manage accounts</button>}
       </footer>
     </div>
   </dialog>

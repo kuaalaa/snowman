@@ -1,11 +1,11 @@
 # snowman
 
-snowman is a desktop workspace for coding with AI. It combines OpenCode Console chat, project files, Markdown editing and reusable agent instructions in a Tauri window.
+snowman is a desktop workspace for coding with AI. It combines multi-provider chat, project files, Markdown editing and reusable agent instructions in a Tauri window.
 
 ## What is implemented
 
 - Local conversations with search, project association, archive, pinning and edit/retry branches.
-- OpenCode Console model configuration, streamed responses and cancellation.
+- Offline model browsing, independent provider accounts and response cancellation.
 - Native folder and file pickers, project search, text attachments, editable Markdown tabs and split preview.
 - Reviewable file replacement proposals with unified diffs, native confirmation and save conflict checks.
 - User-started Git and Rust tasks with native confirmation and bounded output.
@@ -50,15 +50,20 @@ For MSI creation, enable the Windows VBSCRIPT optional component if WiX requests
 
 ## Accounts and model setup
 
-Open **Settings → Accounts** and connect an OpenCode Console API key with **Models only** permissions. The default ID is `deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214). Enable model access in the Console workspace. Click the model name in the composer, Context, or **Settings → AI and models**. Search by name or ID, then click a choice or use the arrow keys and Enter. The picker reads the public OpenCode catalog and remembers recent choices locally. Access and billing depend on your Console workspace. The selected model applies to the next request. The picker supports Chat Completions, Responses, Messages and Gemini Generate Content. Manually typed IDs use Chat Completions. A failed request surfaces an error, and the selected ID stays in place.
+Click the model name in the composer, Context or **Settings → AI and models**. Browse the bundled list without signing in, or filter by provider and search by name or ID. Use **Manage accounts** to connect each service separately. Availability and billing depend on your account. Switching providers sends the existing conversation, selected attachments and active instructions to the new provider on your next request. Start a new chat to keep histories separate.
 
-An Anthropic developer key can be connected and verified independently. Codex connection delegates browser sign-in, status and sign-out to the official Codex CLI on PATH with its keyring setting. A separate OpenAI API key enables recorded transcription. These account actions leave the selected OpenCode model intact.
+- **OpenCode** offers only DeepSeek V4.1 Flash (`deepseek-v4.1-flash`), the default. Connect a Console key with model access.
+- **Anthropic** uses your Anthropic developer key for Claude through the Messages API.
+- **Codex** requires a recent official Codex CLI on PATH with OS keyring support. Sign in through Settings. Chat uses ephemeral read-only CLI sessions in an empty temporary directory and delivers completed assistant messages. It does not stream individual tokens. Sign-out affects the CLI account.
+- **OpenAI API** is an independent key for recorded dictation.
+
+The selected provider is saved locally. Older OpenCode selections other than DeepSeek require a new explicit choice. The catalog is bundled, so entries can differ from your account's available models.
 
 Provider references: [OpenCode Console API](https://opencode.ai/docs/console/api/), [OpenCode model IDs](https://opencode.ai/docs/console/models/), [Anthropic API keys](https://platform.claude.com/docs/en/manage-claude/api-keys), [Codex configuration](https://developers.openai.com/codex/config-reference), [OpenAI file transcription](https://developers.openai.com/api/docs/guides/speech-to-text).
 
 ## Working in a project
 
-Import a folder from **Projects** and open a chat in that project. Use **Context → Browse and attach** or project code search to share individual files with the model. Attached text and the enabled instruction layers are sent to OpenCode with a submitted message. Review any proposed edit using **Review diff**, then approve **Apply change**. Project task execution is off by default and can be enabled under **Settings → Agent**.
+Import a folder from **Projects** and open a chat in that project. Use **Context → Browse and attach** or project code search to share individual files with the model. Attached text and the enabled instruction layers are sent to the selected provider with a submitted message. Review any proposed edit using **Review diff**, then approve **Apply change**. Project task execution is off by default and can be enabled under **Settings → Agent**.
 
 ## Troubleshooting
 

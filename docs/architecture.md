@@ -16,4 +16,4 @@ The extension format accepts declarative composer actions. Extensions receive pe
 
 ## Current boundaries
 
-The app uses OpenCode Console inference and local Snowman chat history. Agent work uses user-selected context and explicit edit review. The project has no MCP execution runtime or autonomous tool loop. The default DeepSeek route supports text attachments. Configurable shortcut bindings, image input and application reset or migration UI are pending.
+The app routes DeepSeek to OpenCode Console, Claude to Anthropic Messages and Codex to the official CLI. Chat history is local. Agent work uses user-selected context and explicit edit review. The project has no MCP execution runtime or autonomous tool loop. The default DeepSeek route supports text attachments. Configurable shortcut bindings, image input and application reset or migration UI are pending.

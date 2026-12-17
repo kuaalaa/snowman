@@ -1,5 +1,6 @@
 pub mod accounts;
 pub mod catalog;
+mod codex;
 pub mod files;
 pub mod inference;
 pub mod store;

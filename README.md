@@ -50,7 +50,7 @@ For MSI creation, enable the Windows VBSCRIPT optional component if WiX requests
 
 ## Accounts and model setup
 
-Open **Settings → Accounts** and connect an OpenCode Console API key with **Models only** permissions. The default ID is `deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214). Enable model access in the Console workspace. **Settings → AI and models** accepts Console model IDs listed for the OpenAI-compatible chat completions route. A failed request surfaces an error, and the selected ID stays in place.
+Open **Settings → Accounts** and connect an OpenCode Console API key with **Models only** permissions. The default ID is `deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214). Enable model access in the Console workspace. Click the model name in the composer, Context, or **Settings → AI and models**. Search by name or ID, then click a choice or use the arrow keys and Enter. The picker reads the public OpenCode catalog and remembers recent choices locally. Access and billing depend on your Console workspace. The selected model applies to the next request. The picker supports Chat Completions, Responses, Messages and Gemini Generate Content. Manually typed IDs use Chat Completions. A failed request surfaces an error, and the selected ID stays in place.
 
 An Anthropic developer key can be connected and verified independently. Codex connection delegates browser sign-in, status and sign-out to the official Codex CLI on PATH with its keyring setting. A separate OpenAI API key enables recorded transcription. These account actions leave the selected OpenCode model intact.
 

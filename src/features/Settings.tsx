@@ -1,3 +1,4 @@
+import { ModelPicker } from '../components/ModelPicker'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Logo } from '../components/Icon'
 import { baseSettings, type Settings as Values } from '../lib/model'
@@ -38,9 +39,10 @@ export function Settings({ values, change, area, setArea }: { values: Values; ch
       <Row label="Opacity"><Range min={0.05} max={0.65} step={0.01} value={values.opacity} change={opacity => change({ opacity })} /></Row>
     </>,
     'AI and models': <>
-      <Row label="Provider" detail="OpenCode Console chat completions">OpenCode</Row>
-      <Row label="Model ID" detail="Use an OpenCode model compatible with chat completions."><input value={values.model} onChange={e => change({ model: e.target.value })} /></Row>
-      <div className="actions"><button onClick={() => change({ model: baseSettings.model })}>Restore default model</button><button onClick={() => setArea('Accounts')}>OpenCode account</button></div>
+      <Row label="Provider" detail="OpenCode Console">OpenCode</Row>
+      <Row label="Chat model" detail="Access and billing depend on your OpenCode account."><ModelPicker settings={values} change={change} /></Row>
+      <Row label="Model ID" detail="Manual IDs use Chat Completions. Choose from the list for other API formats."><input value={values.model} onChange={e => change({ model: e.target.value, selection: undefined })} /></Row>
+      <div className="actions"><button onClick={() => change({ model: baseSettings.model, selection: undefined })}>Restore default model</button><button onClick={() => setArea('Accounts')}>OpenCode account</button></div>
     </>,
     Accounts: <>{accounts.map(account => <AccountRow key={account.id} account={account} />)}</>,
     Voice: <>

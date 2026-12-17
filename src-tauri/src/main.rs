@@ -62,6 +62,11 @@ async fn save_workspace(state: State<'_, AppState>, revision: i64, data: Value) 
 }
 
 #[tauri::command]
+async fn list_models() -> Reply<Vec<snowman_core::catalog::Model>> {
+    snowman_core::catalog::list().await.map_err(message)
+}
+
+#[tauri::command]
 async fn stream_chat(
     state: State<'_, AppState>,
     id: String,
@@ -216,6 +221,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             load_workspace,
             save_workspace,
+            list_models,
             stream_chat,
             stop_operation,
             run_task,

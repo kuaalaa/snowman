@@ -1,0 +1,36 @@
+.model-button {
+  min-width: 0; display: inline-flex; align-items: center; gap: 8px; font-size: .88em;
+  letter-spacing: -.012em; font-weight: 510; border-radius: 10px; padding: 6px 10px;
+  color: var(--ink); background: var(--canvas); border: 1px solid var(--line);
+}
+.model-button span, #models button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-button svg { color: var(--muted); stroke-width: 1.7; }
+.model-button[aria-expanded=true] { background: var(--selected); }
+.context-group .model-button { background: none; border: 0; padding-inline: 0; width: 100%; font-size: 1em; }
+.context-group .model-button svg:last-child { margin-left: auto; }
+.model-menu {
+  position: fixed; inset: auto; margin: 0; width: min(366px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
+  background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-radius: 16px;
+  padding: 0; overflow: hidden; box-shadow: 0 14px 44px #0002, 0 2px 8px #0001;
+  font-size: 13px; text-align: left;
+}
+.model-menu::backdrop { background: transparent; }
+.model-inner { height: 100%; display: flex; flex-direction: column; }
+.model-search, .model-menu footer, .model-menu footer button { display: flex; align-items: center; gap: 8px; }
+.model-search { border-bottom: 1px solid var(--line); padding: 8px 10px 8px 16px; color: var(--muted); }
+.model-search input { flex: 1; background: none; color: var(--ink); outline: none; padding: 6px 2px; border: 0; }
+.model-menu footer { padding: 6px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; justify-content: space-between; min-height: 40px; }
+.model-menu footer button { min-height: 28px; padding: 0 4px; }
+.model-menu p, .model-menu .skeleton { padding: 16px; color: var(--muted); }
+#models { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 6px; scrollbar-width: thin; }
+#models button {
+  display: grid; align-items: center; text-align: left; width: 100%; padding: 10px;
+  grid-template-columns: minmax(0,1fr) auto 16px; gap: 10px; background: none; border: 0; border-radius: 8px;
+}
+#models button.highlighted { background: var(--selected); }
+#models button[aria-selected=true] { font-weight: 605; }
+#models small { color: var(--muted); font-variant-numeric: tabular-nums; margin: 0; font-weight: 450; }
+#models svg { grid-column: 3; }
+@media (prefers-reduced-motion: no-preference) {
+  .model-menu[open] { animation: enter 120ms ease-out; }
+}

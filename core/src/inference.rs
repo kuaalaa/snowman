@@ -1,4 +1,5 @@
 use crate::accounts::{checked, client, key, CONSOLE_CHAT};
+use crate::catalog::{valid_id, Protocol};
 use anyhow::{bail, ensure, Context, Result};
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,8 @@ pub struct Turn {
 #[serde(rename_all = "camelCase")]
 pub struct Request {
     model: String,
+    #[serde(default)]
+    protocol: Protocol,
     instructions: String,
     turns: Vec<Turn>,
 }
@@ -27,12 +30,7 @@ pub async fn stream(
     mut emit: impl FnMut(&str) -> Result<()>,
 ) -> Result<()> {
     ensure!(
-        request.model.len() <= 128
-            && !request.model.is_empty()
-            && request
-                .model
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"-._:".contains(&c)),
+        valid_id(&request.model),
         "Enter an OpenCode Console model ID"
     );
     ensure!(
@@ -50,12 +48,8 @@ pub async fn stream(
     let secret = tokio::task::spawn_blocking(|| key("opencode"))
         .await??
         .context("Connect your OpenCode Console API key in Settings → Accounts")?;
-    let mut messages = vec![json!({"role": "system", "content": request.instructions})];
-    messages.extend(request.turns.into_iter().map(|turn| json!(turn)));
-    let request = client()?
-        .post(CONSOLE_CHAT)
-        .bearer_auth(secret)
-        .json(&json!({"model": request.model, "messages": messages, "stream": true}));
+    let (url, payload) = request.payload();
+    let request = client()?.post(url).bearer_auth(secret).json(&payload);
     let response = tokio::select! {
         _ = cancel.cancelled() => return Ok(()),
         response = request.send() => checked(response)?,
@@ -90,29 +84,7 @@ pub async fn stream(
                 return Ok(());
             }
             let event: Value = serde_json::from_str(data).context("Invalid response event")?;
-            ensure!(
-                event.get("error").is_none(),
-                "Provider returned a stream error"
-            );
-            if let Some(text) = event
-                .pointer("/choices/0/delta/content")
-                .and_then(Value::as_str)
-            {
-                emit(text)?;
-            }
-            if let Some(reason) = event
-                .pointer("/choices/0/finish_reason")
-                .and_then(Value::as_str)
-            {
-                if reason == "length" {
-                    bail!("The model reached its output limit. Partial output was saved.");
-                }
-                ensure!(
-                    reason == "stop",
-                    "The provider stopped generation ({reason})"
-                );
-                finished = true;
-            }
+            finished |= process_event(&event, &mut emit)?;
         }
         buffer.drain(..consumed);
     }
@@ -154,4 +126,126 @@ pub async fn transcribe(audio: Vec<u8>, mime: &str) -> Result<String> {
         .and_then(Value::as_str)
         .context("No transcript returned")?
         .to_owned())
+}
+
+impl Request {
+    fn payload(&self) -> (String, Value) {
+        let model = &self.model;
+        let system = &self.instructions;
+        let turns = &self.turns;
+        match self.protocol {
+            Protocol::ChatCompletions => {
+                let mut messages = vec![json!({"role":"system","content":system})];
+                messages.extend(turns.iter().map(|turn| json!(turn)));
+                (
+                    CONSOLE_CHAT.into(),
+                    json!({"model":model, "messages":messages, "stream":true}),
+                )
+            }
+            Protocol::Responses => (
+                "https://opencode.ai/inference/openai/v1/responses".into(),
+                json!({"model":model,"instructions":system,"input":turns,"stream":true,"store":false}),
+            ),
+            Protocol::Messages => (
+                "https://opencode.ai/inference/anthropic/v1/messages".into(),
+                json!({"model":model,"system":system,"messages":turns,"max_tokens":8192,"stream":true}),
+            ),
+            Protocol::GenerateContent => {
+                let contents: Vec<_> = turns
+                    .iter()
+                    .map(|turn| {
+                        json!({
+                            "role": if turn.role == "assistant" { "model" } else { "user" },
+                            "parts":[{"text":turn.content}]
+                        })
+                    })
+                    .collect();
+                (format!("https://opencode.ai/inference/google/v1beta/models/{model}:streamGenerateContent?alt=sse"),
+                    json!({"systemInstruction":{"parts":[{"text":system}]},"contents":contents}))
+            }
+        }
+    }
+}
+
+fn process_event(event: &Value, emit: &mut impl FnMut(&str) -> Result<()>) -> Result<bool> {
+    let kind = event["type"].as_str().unwrap_or("");
+    ensure!(
+        event["error"].is_null()
+            && !matches!(kind, "error" | "response.failed" | "response.incomplete"),
+        "The provider could not complete this response"
+    );
+    if matches!(kind, "response.completed" | "message_stop") {
+        return Ok(true);
+    }
+    let delta = match kind {
+        "response.output_text.delta" => event["delta"].as_str(),
+        "content_block_delta" if event["delta"]["type"] == "text_delta" => {
+            event["delta"]["text"].as_str()
+        }
+        _ => event
+            .pointer("/choices/0/delta/content")
+            .and_then(Value::as_str),
+    };
+    if let Some(text) = delta {
+        emit(text)?
+    }
+    if let Some(parts) = event
+        .pointer("/candidates/0/content/parts")
+        .and_then(Value::as_array)
+    {
+        for part in parts {
+            if part["thought"] != true {
+                if let Some(text) = part["text"].as_str() {
+                    emit(text)?
+                }
+            }
+        }
+    }
+    for path in [
+        "/choices/0/finish_reason",
+        "/candidates/0/finishReason",
+        "/delta/stop_reason",
+    ] {
+        if let Some(reason) = event.pointer(path).and_then(Value::as_str) {
+            match reason {
+                "stop" | "STOP" | "end_turn" | "stop_sequence" => return Ok(true),
+                "length" | "MAX_TOKENS" | "max_tokens" => {
+                    bail!("The model reached its output limit. Partial output was saved.")
+                }
+                _ => bail!("The provider stopped generation ({reason})"),
+            }
+        }
+    }
+    Ok(false)
+}
+
+#[cfg(test)]
+mod protocol_tests {
+    use super::*;
+    #[test]
+    fn text_only_streams() {
+        let mut output = String::new();
+        let mut emit = |text: &str| {
+            output.push_str(text);
+            Ok(())
+        };
+        for event in [
+            json!({"choices":[{"delta":{"content":"a"}}]}),
+            json!({"type":"response.output_text.delta","delta":"b"}),
+            json!({"type":"content_block_delta","delta":{"type":"text_delta","text":"c"}}),
+            json!({"candidates":[{"content":{"parts":[{"thought":true,"text":"private"},{"text":"d"}]}}]}),
+        ] {
+            assert!(!process_event(&event, &mut emit).unwrap());
+        }
+        for event in [
+            json!({"type":"response.completed"}),
+            json!({"type":"message_stop"}),
+            json!({"choices":[{"finish_reason":"stop"}]}),
+            json!({"candidates":[{"finishReason":"STOP"}]}),
+        ] {
+            assert!(process_event(&event, &mut emit).unwrap());
+        }
+        assert!(process_event(&json!({"type":"response.failed"}), &mut emit).is_err());
+        assert_eq!(output, "abcd");
+    }
 }

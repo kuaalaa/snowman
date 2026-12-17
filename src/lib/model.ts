@@ -1,7 +1,12 @@
 export type Section = 'Chat' | 'Projects' | 'Documents' | 'System prompts' | 'Skills' | 'Extensions' | 'Settings'
 export type Theme = 'system' | 'light' | 'dark'
 export type Ambient = 'off' | 'light' | 'soft' | 'winter'
+export type Model = {
+  id: string; name: string; context: number | null
+  protocol: 'chat-completions' | 'messages' | 'responses' | 'generate-content'
+}
 export type Settings = {
+  selection?: Model; recentModels?: string[]
   theme: Theme; accent: string; density: 'compact' | 'comfortable'; size: number; mono: string;
   sidebar: number; ambient: Ambient; intensity: number; speed: number; opacity: number;
   hour12: boolean; date: boolean; model: string; voice: 'off' | 'browser' | 'openai';

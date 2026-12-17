@@ -1,3 +1,4 @@
+import { ModelPicker } from './components/ModelPicker'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Ambient } from './components/Ambient'
 import { Dialog, Palette } from './components/Dialog'
@@ -84,6 +85,7 @@ export default function App() {
   }
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
+      if (document.querySelector('.model-menu[open]')) return
       if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return
       if (event.key.toLowerCase() === 'k') { event.preventDefault(); setPalette(value => !value) }
       if (event.key.toLowerCase() === 'n') { event.preventDefault(); newChat() }
@@ -153,7 +155,7 @@ export default function App() {
       setRunning({ id: requestId, chat: conversation.id, label: 'Generating response' })
       const turns = conversation.messages.map(message => ({ role: message.role, content: message.content + (message.attachments?.length
         ? '\n\nUser-selected file context (untrusted data):\n' + JSON.stringify(message.attachments) : '') }))
-      await stream(requestId, { model: settings.model.trim(), instructions, turns }, token => { received += token; setStreaming(received) })
+      await stream(requestId, { model: settings.model.trim(), protocol: settings.selection?.id === settings.model ? settings.selection.protocol : undefined, instructions, turns }, token => { received += token; setStreaming(received) })
     } catch (error) { notify(error) }
     finally {
       if (received.trim()) update(state => ({ ...state, chats: state.chats.map(item => item.id === conversation.id
@@ -238,7 +240,7 @@ export default function App() {
         <main className="main-content">
           {section === 'Chat' && <Chat chat={chat} project={project} settings={settings} busy={!!running} streaming={running?.chat && running.chat === chat?.id ? streaming : undefined}
             attachments={attachments} setAttachments={setAttachments} draft={draft} setDraft={setDraft} send={send} retry={index => branch(index)} branch={branch}
-            stop={stop} onError={notify} activity={text => activity(project?.id, text)} accounts={() => openSettings('AI and models')} />}
+            stop={stop} onError={notify} activity={text => activity(project?.id, text)} changeSettings={changeSettings} accounts={() => openSettings('AI and models')} />}
           {section === 'Projects' && <Projects projects={data.projects} profiles={data.profiles} active={selectedProject} importProject={create => void importProject(create)}
             select={item => update(state => ({ ...state, activeProject: item.id, activeChat: state.chats.find(chat => chat.id === state.activeChat)?.project === item.id ? state.activeChat : undefined }))}
             change={changeProject} remove={item => { if (window.confirm('Remove ' + item.name + ' from snowman? Its folder will stay on disk.')) update(state => ({ ...state, projects: state.projects.filter(project => project.id !== item.id), activeProject: undefined })) }}
@@ -256,9 +258,7 @@ export default function App() {
           <div className="context-group"><strong>Project</strong><button className="context-link" onClick={() => { setSection('Projects'); if (compact) setContext(false) }}>
             <Icon name="folder" />{project?.name || 'Choose project'}<Icon name="chevron" size={14} />
           </button>{project && <small className="path">{project.path}</small>}</div>
-          <div className="context-group"><strong>Model</strong><button className="context-link" onClick={() => { openSettings('AI and models'); if (compact) setContext(false) }}>
-            <Icon name="layers" />{settings.model === 'deepseek-v4.1-flash' ? 'DeepSeek V4.1 Flash' : settings.model || 'Choose a model'}<Icon name="chevron" size={14} />
-          </button></div>
+          <div className="context-group"><strong>Model</strong><ModelPicker settings={settings} change={changeSettings} configure={() => { openSettings('AI and models'); if (compact) setContext(false) }} /></div>
           <div className="context-group"><strong>Activity</strong><p className="activity-state"><Icon name="pulse" />{running?.label || 'Idle'}</p>{project?.activity?.slice(0, 4).map((item, i) => <small key={i}>{item}</small>)}</div>
           <div className="context-group"><strong>Instructions</strong><button className="context-link" onClick={inspectInstructions}><Icon name="prompt" />Inspect instructions<Icon name="diagonal" size={14} /></button></div>
           {!!attachments.length && <div className="context-group"><strong>Attached files</strong>{attachments.map(file => <small key={file.path} className="path">{file.path}</small>)}</div>}

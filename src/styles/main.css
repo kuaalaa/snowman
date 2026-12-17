@@ -1,6 +1,7 @@
 @import '@fontsource-variable/geist';
 @import './workspace.css';
 @import './tools.css';
+@import './models.css';
 
 :root {
   font-family: "Geist Variable", "Segoe UI", system-ui, sans-serif;
@@ -30,11 +31,11 @@ img { max-width: 100%; }
 svg { flex-shrink: 0; }
 .shell {
   color-scheme: light;
-  --canvas: light-dark(#fff, #111);
+  --canvas: light-dark(#fdfdfd, #101010);
   --surface: light-dark(#fff, #191919);
   --raised: light-dark(#fff, #202020);
-  --rail: light-dark(#f6f6f6, #191919);
-  --line: light-dark(#0000001c, #ffffff20);
+  --rail: light-dark(#f5f5f5, #161616);
+  --line: light-dark(#00000018, #ffffff1b);
   --invert: 0;
   --ink: light-dark(#121212, #f4f4f4);
   --muted: light-dark(#535353, #b6b6b6);

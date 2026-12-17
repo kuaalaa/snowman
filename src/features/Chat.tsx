@@ -1,3 +1,4 @@
+import { ModelPicker } from '../components/ModelPicker'
 import { Winter, Skeleton } from '../components/Winter'
 import { useEffect, useRef, useState } from 'react'
 import { Icon, Logo } from '../components/Icon'
@@ -15,7 +16,7 @@ type Props = {
   chat?: Conversation; project?: Project; settings: Settings; busy: boolean; streaming?: string;
   attachments: Attachment[]; setAttachments: (files: Attachment[]) => void; draft: string; setDraft: (text: string | ((previous: string) => string)) => void;
   send: (text: string) => void; retry: (index: number) => void; branch: (index: number, content: string) => void;
-  stop: () => void; onError: (error: unknown) => void; activity: (text: string) => void; accounts: () => void;
+  stop: () => void; onError: (error: unknown) => void; activity: (text: string) => void; accounts: () => void; changeSettings: (patch: Partial<Settings>) => void;
 }
 export function Chat(props: Props) {
   const { chat, project, settings, busy, streaming, attachments, setAttachments, draft, setDraft, send, retry, branch, stop, onError, activity } = props
@@ -92,10 +93,9 @@ export function Chat(props: Props) {
         {voice.partial && <div className="partial" role="status">{voice.partial}</div>}
         {voice.status !== 'idle' && <div className="partial" role="status">{voice.status === 'recording' ? 'Recording…' : voice.status === 'transcribing' ? 'Transcribing…' : 'Requesting microphone…'}</div>}
         <div className="composer-tools">
+          <ModelPicker settings={settings} change={props.changeSettings} configure={props.accounts} />
           <button className="icon" type="button" title="Attach text files" aria-label="Attach text files" disabled={!native || busy} onClick={() => void attach()}><Icon name="clip" /></button>
           <button className={'icon ' + (voice.status === 'recording' ? 'recording' : '')} type="button" aria-label={voice.status === 'recording' ? 'Stop dictation' : 'Start dictation'} title={settings.voice === 'off' ? 'Enable dictation in Voice settings' : 'Toggle dictation'} disabled={settings.voice === 'off'} onClick={() => void voice.toggle()}><Icon name="mic" /></button>
-          <span className="composer-divider" />
-          <button className="model-button" type="button" onClick={props.accounts}><Icon name="layers" size={15} />{settings.model === 'deepseek-v4.1-flash' ? 'DeepSeek V4.1 Flash' : settings.model || 'Select model'}<Icon name="down" size={12} /></button>
           {busy ? <button className="send" type="button" aria-label="Stop" title="Stop" onClick={stop}><Icon name="stop" /></button> : <button className="send" type="submit" aria-label="Send message" title="Send message" disabled={!native || !draft.trim()}><Icon name="up" /></button>}
         </div>
       </form>

@@ -1,6 +1,7 @@
-import type { Attachment, Document, Message, Workspace } from './model'
+import type { Attachment, Document, Message, Model, Workspace } from './model'
 
 type ResultMap = {
+  list_models: Model[]
   load_workspace: { revision: number; data: Workspace | null }
   save_workspace: number
   choose_project: string | null
@@ -23,8 +24,9 @@ type ResultMap = {
   build_info: { version: string; os: string; arch: string; database: string }
 }
 
-type ChatRequest = { model: string; instructions: string; turns: Pick<Message, 'role' | 'content'>[] }
+type ChatRequest = { protocol?: Model['protocol']; model: string; instructions: string; turns: Pick<Message, 'role' | 'content'>[] }
 type InputMap = {
+  list_models: undefined
   load_workspace: undefined
   save_workspace: { revision: number; data: Workspace }
   choose_project: { create: boolean }

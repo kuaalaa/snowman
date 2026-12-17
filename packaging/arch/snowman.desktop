@@ -7,3 +7,4 @@ Icon=snowman
 Terminal=false
 Categories=Development;
 StartupNotify=true
+StartupWMClass=snowman

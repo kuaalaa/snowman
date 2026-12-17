@@ -81,4 +81,4 @@ Import a folder from **Projects** and open a chat in that project. Use **Context
 
 ## Verification status
 
-The frontend production bundle and Rust core tests were exercised on an Arch-family development machine. Native Tauri compilation, Windows installers, live provider requests and microphone capture still require verification on the target platforms. The build workflow defines native jobs for Arch Linux and Windows.
+The frontend production bundle, Rust core tests, and native release build were exercised on an Arch-family development machine. The installed app opened from a desktop launcher in Hyprland. Windows installers, live provider requests and microphone capture still require verification on the target platforms. The build workflow defines native jobs for Arch Linux and Windows.

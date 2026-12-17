@@ -9,9 +9,9 @@ source=()
 
 build() {
   cd "$startdir"
-  pnpm install
+  pnpm install --frozen-lockfile
   pnpm build
-  cargo build --release --manifest-path src-tauri/Cargo.toml
+  cargo build --release --locked --features custom-protocol --manifest-path src-tauri/Cargo.toml
 }
 
 package() {

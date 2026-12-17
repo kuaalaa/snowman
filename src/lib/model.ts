@@ -22,7 +22,7 @@ export type Workspace = { chats: Chat[]; projects: Project[]; profiles: Profile[
 export type Document = Attachment & { version: string }
 export const id = () => crypto.randomUUID()
 export const baseSettings: Settings = {
-  theme: 'system', accent: '#587360', density: 'comfortable', size: 14, mono: 'system',
+  theme: 'system', accent: '#647cd0', density: 'comfortable', size: 14, mono: 'system',
   sidebar: 242, ambient: 'off', intensity: 30, speed: 1, opacity: 0.36,
   hour12: false, date: false, model: 'deepseek-v4.1-flash', voice: 'off',
   microphone: '', allowTasks: false, includeInstructions: false, defaultProfile: 'default', globalInstructions: '',

@@ -55,9 +55,11 @@ export function Chat(props: Props) {
       if (box) follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 100
     }}>
       {empty ? <div className="welcome">
-        <Logo size={54} />
-        <h1>How can I help?</h1>
-        <p>Work through an idea, a bug, or your codebase.</p>
+        <div className="welcome-copy">
+          <h1>Start a coding session.</h1>
+          <p>Ask a question, attach a file, or pick a task below.</p>
+        </div>
+        <div className="welcome-mark" aria-hidden="true"><Logo size={68} /></div>
       </div> : <div className="messages">
         {chat?.messages.map((message, i) => <article className={'message ' + message.role} key={message.id}>
           <div className="message-head">{message.role === 'assistant' ? <><Logo size={21} /> snowman</> : 'You'}</div>
@@ -77,7 +79,7 @@ export function Chat(props: Props) {
       {!native && <div className="desktop-note">Desktop runtime required for OpenCode and project files.</div>}
       <form className="composer" onSubmit={event => { event.preventDefault(); if (!busy && draft.trim()) send(draft) }}>
         {!!attachments.length && <div className="chips">{attachments.map(item => <span key={item.path}>{basename(item.path)}<button type="button" className="icon" title="Remove attachment" aria-label={'Remove ' + basename(item.path)} onClick={() => setAttachments(attachments.filter(file => file.path !== item.path))}><Icon name="close" size={12} /></button></span>)}</div>}
-        <textarea ref={textarea} aria-label="Message" placeholder="Ask snowman anything…" rows={2} value={draft} onChange={event => setDraft(event.target.value)}
+        <textarea ref={textarea} aria-label="Message" placeholder="What are you working on?" rows={2} value={draft} onChange={event => setDraft(event.target.value)}
           onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault()
@@ -94,7 +96,7 @@ export function Chat(props: Props) {
           {busy ? <button className="send" type="button" aria-label="Stop" title="Stop" onClick={stop}><Icon name="stop" /></button> : <button className="send" type="submit" aria-label="Send message" title="Send message" disabled={!native || !draft.trim()}><Icon name="up" /></button>}
         </div>
       </form>
-      {empty && <div className="suggestions">{examples.map(example => <button key={example.label} type="button" onClick={() => { setDraft(example.draft); textarea.current?.focus() }}><Icon name={example.icon} size={15} />{example.label}</button>)}</div>}
+      {empty && <div className="suggestions">{examples.map(example => <button key={example.label} type="button" onClick={() => { setDraft(example.draft); textarea.current?.focus() }}><Icon name={example.icon} size={17} /><span>{example.label}</span><Icon name="chevron" size={13} /></button>)}</div>}
     </div>
   </div>
 }

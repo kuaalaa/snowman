@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { Ambient } from './components/Ambient'
 import { Dialog, Palette } from './components/Dialog'
 import { Icon, Logo } from './components/Icon'
-import { Sidebar } from './components/Sidebar'
+import { NavigationRail, Sidebar } from './components/Sidebar'
 import { Chat, mergeAttachments } from './features/Chat'
 import { Extensions } from './features/Extensions'
 import { Documents } from './features/Documents'
@@ -17,7 +17,7 @@ export default function App() {
   const { data, update, ready, loadError, saveError, flush } = useWorkspace()
   const [section, setSection] = useState<Section>('Chat')
   const [area, setArea] = useState('General')
-  const [sidebar, setSidebar] = useState(true)
+  const [sidebar, setSidebar] = useState(() => window.innerWidth >= 1120)
   const [context, setContext] = useState(false)
   const [palette, setPalette] = useState(false)
   const [search, setSearch] = useState(false)
@@ -186,15 +186,17 @@ export default function App() {
   const searchMatches = data.chats.filter(item => [item.title, ...item.messages.map(message => message.content)].some(text => text.toLowerCase().includes(query.toLowerCase())))
   if (!ready) return <main className="startup" role="status"><Logo size={54} /><strong>snowman</strong><span>{loadError || 'Opening workspace…'}</span></main>
   return <div className="shell" data-theme={settings.theme} data-density={settings.density} style={style}>
+    <NavigationRail section={section} navigate={setSection} newChat={newChat} historyOpen={sidebar} toggleHistory={() => setSidebar(open => !open)} />
     {sidebar && <Sidebar width={settings.sidebar} resize={sidebar => changeSettings({ sidebar: Math.min(360, Math.max(190, sidebar)) })}
-      toggle={() => setSidebar(false)} section={section} chats={data.chats} projects={data.projects} active={chat?.id}
-      navigate={setSection} newChat={newChat} search={() => setSearch(true)} select={selectChat} manage={item => setOptions(item.id)} />}
+      section={section} chats={data.chats} projects={data.projects} active={chat?.id}
+      search={() => setSearch(true)} select={selectChat} manage={item => setOptions(item.id)} />}
     <div className="workspace">
       <Ambient settings={settings} />
       <header className="topbar"><div className="breadcrumbs">
-        {!sidebar && <button className="icon" title="Show sidebar" aria-label="Show sidebar" onClick={() => setSidebar(true)}><Icon name="panel" /></button>}
-        <button className="plain breadcrumb-root" onClick={() => setSection('Projects')}><Icon name="folder" size={15} />{project?.name || 'Workspace'}</button>
-        <Icon name="chevron" size={13} /><span>{section === 'Chat' ? chat?.title || 'New chat' : section}</span>
+        <span className="wordmark">snowman</span>
+        <span className="breadcrumb-divider" aria-hidden="true" />
+        {project && <><button className="plain breadcrumb-root" onClick={() => setSection('Projects')}><Icon name="folder" size={15} />{project.name}</button><Icon name="chevron" size={13} /></>}
+        <span className="breadcrumb-title">{section === 'Chat' ? chat?.title || 'New chat' : section}</span>
       </div><div className="top-actions"><button className="shortcut" onClick={() => setPalette(true)}><Icon name="search" size={14} /><span>Commands</span><kbd>Ctrl K</kbd></button>
         <button className={'icon ' + (context ? 'selected' : '')} title="Toggle context panel" aria-label="Toggle context panel" aria-pressed={context} onClick={() => setContext(!context)}><Icon name="context" /></button></div>
       </header>

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { Ambient } from './components/Ambient'
 import { Dialog, Palette } from './components/Dialog'
 import { Icon, Logo } from './components/Icon'
-import { Sidebar, WorkspaceNavigation } from './components/Sidebar'
+import { Drift } from './components/Drift'
+import { Sidebar } from './components/Sidebar'
 import { Chat, mergeAttachments } from './features/Chat'
 import { Extensions } from './features/Extensions'
 import { Documents } from './features/Documents'
@@ -17,8 +18,14 @@ export default function App() {
   const { data, update, ready, loadError, saveError, flush } = useWorkspace()
   const [section, setSection] = useState<Section>('Chat')
   const [area, setArea] = useState('General')
-  const [sidebar, setSidebar] = useState(() => window.innerWidth >= 1120)
-  const [context, setContext] = useState(false)
+  const [sidebar, setSidebar] = useState(true)
+  const [context, setContext] = useState(() => window.innerWidth >= 1160)
+  const [compact, setCompact] = useState(() => window.innerWidth < 1080)
+  useEffect(() => {
+    const resize = () => setCompact(window.innerWidth < 1080)
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
   const [palette, setPalette] = useState(false)
   const [search, setSearch] = useState(false)
   const [query, setQuery] = useState('')
@@ -187,12 +194,13 @@ export default function App() {
   if (!ready) return <main className="startup" role="status"><Logo size={54} /><strong>snowman</strong><span>{loadError || 'Opening workspace…'}</span></main>
   return <div className="shell" data-theme={settings.theme} data-density={settings.density} style={style}>
     <div className="workspace">
+      {section === 'Chat' && !chat?.messages.length && <Drift />}
       <Ambient settings={settings} />
       <header className="topbar">
         <button className="brand-home" title="snowman home" aria-label="snowman home" onClick={() => setSection('Chat')}>
           <Logo size={28} /><span>snowman</span>
         </button>
-        <WorkspaceNavigation section={section} navigate={setSection} />
+
         <div className="top-actions">
           <button className="icon" title="Conversation history" aria-label="Toggle conversation history"
             aria-controls={sidebar ? 'conversation-history' : undefined} aria-pressed={sidebar} onClick={() => setSidebar(open => !open)}>
@@ -200,12 +208,16 @@ export default function App() {
           </button>
           <button className="icon" title="Commands (Ctrl+K)" aria-label="Command palette" onClick={() => setPalette(true)}><Icon name="search" /></button>
           <button className="icon" title="Toggle context panel" aria-label="Toggle context panel" aria-pressed={context} onClick={() => setContext(!context)}><Icon name="context" /></button>
-          <button className="top-new" title="New chat (Ctrl+N)" aria-label="New chat" onClick={newChat}><Icon name="plus" /><span>New chat</span></button>
+          <button className="icon" title="Switch light and dark" aria-label="Switch light and dark" onClick={() => {
+            const dark = settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+            changeSettings({ theme: dark ? 'light' : 'dark' })
+          }}><Icon name="contrast" /></button>
+          {!sidebar && <button className="top-new" title="New chat (Ctrl+N)" aria-label="New chat" onClick={newChat}><Icon name="plus" /><span>New chat</span></button>}
         </div>
       </header>
       {(saveError || notice) && <div className="toast" role="status">{saveError || notice}<button className="icon" title="Dismiss" aria-label="Dismiss message" onClick={() => setNotice('')}><Icon name="close" size={14} /></button></div>}
       <div className="body-grid">
-        {sidebar && <Sidebar width={settings.sidebar} resize={sidebar => changeSettings({ sidebar: Math.min(360, Math.max(190, sidebar)) })}
+        {sidebar && <Sidebar navigate={setSection} newChat={newChat} width={settings.sidebar} resize={sidebar => changeSettings({ sidebar: Math.min(360, Math.max(190, sidebar)) })}
           section={section} chats={data.chats} projects={data.projects} active={chat?.id}
           search={() => setSearch(true)} select={selectChat} manage={item => setOptions(item.id)} />}
         <main className="main-content">
@@ -223,11 +235,17 @@ export default function App() {
           {section === 'Extensions' && <Extensions extensions={data.extensions} change={extensions => update(state => ({ ...state, extensions }))} onError={notify} />}
           {section === 'Settings' && <Settings values={settings} change={changeSettings} area={area} setArea={setArea} />}
         </main>
-        {context && <aside className="context-panel"><h2>Context</h2>
-          <div className="context-group"><strong>Project</strong><p>{project?.name || 'No active project'}</p>{project && <small className="path">{project.path}</small>}</div>
-          <div className="context-group"><strong>Model</strong><p>{settings.model || 'Choose a model'}</p></div>
-          <div className="context-group"><strong>Activity</strong><p>{running?.label || 'Idle'}</p>{project?.activity?.slice(0, 4).map((item, i) => <small key={i}>{item}</small>)}</div>
-          <div className="context-group"><strong>Instructions</strong><button onClick={inspectInstructions}>Inspect instructions</button></div>
+        {context && compact && <button className="panel-shade" aria-label="Dismiss context" onClick={() => setContext(false)} />}
+        {context && <aside className="context-panel">
+          <header className="history-header"><h2>Context</h2><button className="icon" title="Close context" aria-label="Close context" onClick={() => setContext(false)}><Icon name="close" /></button></header>
+          <div className="context-group"><strong>Project</strong><button className="context-link" onClick={() => { setSection('Projects'); if (compact) setContext(false) }}>
+            <Icon name="folder" />{project?.name || 'Choose project'}<Icon name="chevron" size={14} />
+          </button>{project && <small className="path">{project.path}</small>}</div>
+          <div className="context-group"><strong>Model</strong><button className="context-link" onClick={() => { openSettings('AI and models'); if (compact) setContext(false) }}>
+            <Icon name="layers" />{settings.model === 'deepseek-v4.1-flash' ? 'DeepSeek V4.1 Flash' : settings.model || 'Choose a model'}<Icon name="chevron" size={14} />
+          </button></div>
+          <div className="context-group"><strong>Activity</strong><p className="activity-state"><Icon name="pulse" />{running?.label || 'Idle'}</p>{project?.activity?.slice(0, 4).map((item, i) => <small key={i}>{item}</small>)}</div>
+          <div className="context-group"><strong>Instructions</strong><button className="context-link" onClick={inspectInstructions}><Icon name="prompt" />Inspect instructions<Icon name="diagonal" size={14} /></button></div>
           {!!attachments.length && <div className="context-group"><strong>Attached files</strong>{attachments.map(file => <small key={file.path} className="path">{file.path}</small>)}</div>}
           {project && <div className="context-group"><strong>Project files</strong>
             <button onClick={() => void flush().then(() => invoke('list_files', { projectId: project.id, query: '' })).then(setProjectFiles).catch(notify)}>Browse and attach</button>

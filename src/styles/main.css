@@ -1,13 +1,14 @@
+@import '@fontsource-variable/geist';
 @import './workspace.css';
 @import './tools.css';
 
 :root {
-  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  font-family: "Geist Variable", "Segoe UI", system-ui, sans-serif;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   color-scheme: light dark;
-  background: #f6f4ec;
-  color: #20251e;
+  background: #fafafa;
+  color: #141414;
 }
 * { box-sizing: border-box; }
 body { margin: 0; overflow: hidden; }
@@ -28,35 +29,30 @@ pre { max-width: 100%; overflow: auto; }
 img { max-width: 100%; }
 svg { flex-shrink: 0; }
 .shell {
-  --canvas: #f5f3ea; --side: #efece2; --surface: #fbf9f1; --raised: #fdfbf5;
-  --line: #d8d4c8; --ink: #20251e; --muted: #565c51; --subtle: #62695b;
-  --hover: #eeece1; --selected: #e6eade; --inverse: #fdfbf4; --button: #2a4533;
-  --focus: color-mix(in srgb, var(--accent) 58%, #31543b);
-  --cranberry: #a14e44; --snow: #78917a;
-  --delta-add: #286448; --delta-remove: #a7443d;
-  display: flex; height: 100vh; height: 100dvh; background: var(--canvas);
-  color: var(--ink); font-size: var(--base-size); color-scheme: light;
+  color-scheme: light;
+  --canvas: light-dark(#f6f6f6, #0c0c0c);
+  --surface: light-dark(#fff, #191919);
+  --raised: light-dark(#fff, #202020);
+  --glass: light-dark(#ffffff96, #1b1b1bb8);
+  --line: light-dark(#0000001c, #ffffff20);
+  --highlight: light-dark(#fff, #ffffff17);
+  --ink: light-dark(#121212, #f4f4f4);
+  --muted: light-dark(#535353, #b6b6b6);
+  --subtle: light-dark(#656565, #a2a2a2);
+  --hover: light-dark(#0000000b, #ffffff10);
+  --selected: light-dark(#00000010, #ffffff14);
+  --inverse: var(--canvas); --button: var(--ink);
+  --focus: color-mix(in srgb, var(--accent) 30%, var(--ink));
+  --snow: var(--muted);
+  --delta-add: var(--ink); --delta-remove: var(--muted);
+  display: flex; height: 100vh; height: 100dvh;
+  background: radial-gradient(ellipse at 50% 48%, var(--hover), transparent 68%), var(--canvas);
+  color: var(--ink); font-size: var(--base-size);
 }
-.shell[data-theme=dark] {
-  --canvas: #1b1f19; --side: #20251e; --surface: #232920; --raised: #262d24;
-  --line: #3a4437; --ink: #f4efe3; --muted: #bdc6b4; --subtle: #b0bda8;
-  --hover: #2e382c; --selected: #344233; --inverse: #192019; --button: #cfdfc6;
-  --focus: color-mix(in srgb, var(--accent) 45%, #bbd5b4);
-  --cranberry: #e1877d; --snow: #b8ceb2;
-  --delta-add: #a0d8ac; --delta-remove: #ffaeae;
-  color-scheme: dark;
-}
+.shell[data-theme=dark] { color-scheme: dark; }
+.shell[data-theme=system] { color-scheme: light dark; }
 @media (prefers-color-scheme: dark) {
-  :root { background: #1b1f19; color: #f4efe3; }
-  .shell[data-theme=system] {
-    --canvas: #1b1f19; --side: #20251e; --surface: #232920; --raised: #262d24;
-    --line: #3a4437; --ink: #f4efe3; --muted: #bdc6b4; --subtle: #b0bda8;
-    --hover: #2e382c; --selected: #344233; --inverse: #192019; --button: #cfdfc6;
-    --focus: color-mix(in srgb, var(--accent) 45%, #bbd5b4);
-    --cranberry: #e1877d; --snow: #b8ceb2;
-    --delta-add: #a0d8ac; --delta-remove: #ffaeae;
-    color-scheme: dark;
-  }
+  :root { background: #0c0c0c; color: #f4f4f4; }
 }
 .muted { color: var(--muted); }
 .plain, .icon { padding: 0; border: 0; background: transparent; }
@@ -66,7 +62,7 @@ svg { flex-shrink: 0; }
 .selected { background: var(--selected); color: var(--ink); }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .inline { display: inline-flex !important; align-items: center; flex-direction: row !important; gap: 8px; }
-.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--focus); flex: none; }
+.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
 .status-dot.offline { background: var(--muted); }
 .path { overflow-wrap: anywhere; }
 .hidden { display: none !important; }

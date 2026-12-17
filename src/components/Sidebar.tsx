@@ -1,58 +1,15 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Icon } from './Icon'
 import type { Chat, Project, Section } from '../lib/model'
 
-const primary: { title: Section; label: string }[] = [
-  { title: 'Chat', label: 'Chat' },
-  { title: 'Projects', label: 'Projects' },
-  { title: 'Documents', label: 'Docs' },
+const destinations: [Section, string][] = [
+  ['Chat', 'chat'], ['Projects', 'folder'], ['Documents', 'file'],
+  ['System prompts', 'prompt'], ['Skills', 'skill'], ['Extensions', 'extension'],
 ]
-const tools: Section[] = ['System prompts', 'Skills', 'Extensions', 'Settings']
 
-export function WorkspaceNavigation({ section, navigate }: {
-  section: Section; navigate: (section: Section) => void;
-}) {
-  const menu = useRef<HTMLDetailsElement>(null)
-  const summary = useRef<HTMLElement>(null)
-  function choose(section: Section) {
-    if (menu.current) menu.current.open = false
-    summary.current?.focus()
-    navigate(section)
-  }
-
-  return <nav className="workspace-nav" aria-label="Workspace navigation">
-    {primary.map(({ title, label }) => (
-      <button className="workspace-tab" key={title} aria-label={title}
-        aria-current={section === title ? 'page' : undefined} onClick={() => navigate(title)}>
-        {label}
-      </button>
-    ))}
-    <details className="workspace-tools" ref={menu}
-      onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-      }}
-      onKeyDown={event => {
-        if (event.key === 'Escape' && event.currentTarget.open) {
-          event.currentTarget.open = false
-          summary.current?.focus()
-        }
-      }}>
-      <summary ref={summary} className={'workspace-tab' + (tools.includes(section) ? ' current' : '')}>
-        Tools<Icon name="down" size={13} />
-      </summary>
-      <div className="tools-menu">
-        {tools.map(title => (
-          <button key={title} className="nav" aria-current={section === title ? 'page' : undefined}
-            onClick={() => choose(title)}>{title}</button>
-        ))}
-      </div>
-    </details>
-  </nav>
-}
-
-export function Sidebar({ section, chats, projects, active, search, select, manage, resize, width }: {
+export function Sidebar({ section, chats, projects, active, search, select, manage, resize, width, navigate, newChat }: {
   section: Section; chats: Chat[]; projects: Project[]; active?: string;
-  search: () => void; select: (chat: Chat) => void;
+  navigate: (section: Section) => void; newChat: () => void; search: () => void; select: (chat: Chat) => void;
   manage: (chat: Chat) => void; resize: (width: number) => void; width: number;
 }) {
   const [archived, setArchived] = useState(false)
@@ -60,6 +17,13 @@ export function Sidebar({ section, chats, projects, active, search, select, mana
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated - a.updated)
   const groups = [...new Set(visible.map(chat => chat.project))]
   return <aside className="sidebar" id="conversation-history" style={{ width }} aria-label="Conversation history">
+    <button className="create-chat" onClick={newChat}><Icon name="plus" />New chat<kbd>Ctrl N</kbd></button>
+    <nav className="destinations" aria-label="Workspace navigation">
+      {destinations.map(([title, icon]) => <button className="nav" key={title}
+        aria-current={section === title ? 'page' : undefined} onClick={() => navigate(title)}>
+        <Icon name={icon} />{title}
+      </button>)}
+    </nav>
     <header className="history-header">
       <h2>Conversations</h2>
       <button className="icon" title="Search conversations (Ctrl+F)" aria-label="Search conversations" onClick={search}><Icon name="search" /></button>
@@ -78,6 +42,8 @@ export function Sidebar({ section, chats, projects, active, search, select, mana
       </div>)}
       {!visible.length && <p className="sidebar-empty">{archived ? 'No archived conversations' : 'No conversations yet'}</p>}
     </div>
+    <button className="nav preferences" aria-current={section === 'Settings' ? 'page' : undefined}
+      onClick={() => navigate('Settings')}><Icon name="settings" />Settings</button>
     <div className="resize" role="separator" aria-label="Sidebar width" aria-orientation="vertical" aria-valuenow={width} aria-valuemin={190} aria-valuemax={360} tabIndex={0}
       onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); resize(width + (event.key === 'ArrowRight' ? 10 : -10)) } }}
       onPointerDown={event => {

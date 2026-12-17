@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
     "@shikijs/langs": "4.4.3",
     "@shikijs/themes": "4.4.3",
     "dompurify": "3.4.17",

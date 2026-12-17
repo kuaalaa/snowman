@@ -1,0 +1,46 @@
+name: Native builds
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install build tools
+        run: pacman -Syu --noconfirm --needed git nodejs pnpm rust webkit2gtk-4.1 libappindicator-gtk3 librsvg openssl dbus wget curl file zstd
+      - uses: actions/checkout@v4
+      - run: pnpm install --no-frozen-lockfile
+      - run: cargo test --locked --manifest-path core/Cargo.toml
+      - run: cargo install tauri-cli --version '^2' --locked
+      - run: cargo tauri build --bundles appimage
+      - run: bash packaging/arch/archive.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snowman-arch
+          path: |
+            snowman-linux-*.tar.zst
+            src-tauri/target/release/bundle/appimage/*.AppImage
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '10'
+      - run: pnpm install --no-frozen-lockfile
+      - run: cargo test --locked --manifest-path core/Cargo.toml
+      - run: cargo install tauri-cli --version "^2" --locked
+      - run: cargo tauri build --bundles msi,nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snowman-windows
+          path: |
+            src-tauri/target/release/snowman.exe
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*setup.exe

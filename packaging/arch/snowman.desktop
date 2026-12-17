@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=snowman
+Comment=Desktop workspace for coding with AI
+Exec=snowman
+Icon=snowman
+Terminal=false
+Categories=Development;
+StartupNotify=true

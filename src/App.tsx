@@ -1,0 +1,266 @@
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Ambient } from './components/Ambient'
+import { Dialog, Palette } from './components/Dialog'
+import { Icon, Logo } from './components/Icon'
+import { Sidebar } from './components/Sidebar'
+import { Chat, mergeAttachments } from './features/Chat'
+import { Extensions } from './features/Extensions'
+import { Documents } from './features/Documents'
+import { Profiles } from './features/Profiles'
+import { Projects } from './features/Projects'
+import { Settings } from './features/Settings'
+import { id, instructionLayers, type Attachment, type Chat as Conversation, type Message, type Project, type Section, type Settings as Preferences, type Skill } from './lib/model'
+import { errorText, invoke, native, stream } from './lib/native'
+import { useWorkspace } from './lib/useWorkspace'
+
+export default function App() {
+  const { data, update, ready, loadError, saveError, flush } = useWorkspace()
+  const [section, setSection] = useState<Section>('Chat')
+  const [area, setArea] = useState('General')
+  const [sidebar, setSidebar] = useState(true)
+  const [context, setContext] = useState(false)
+  const [palette, setPalette] = useState(false)
+  const [search, setSearch] = useState(false)
+  const [query, setQuery] = useState('')
+  const [options, setOptions] = useState<string>()
+  const [inspect, setInspect] = useState<[string, string][]>()
+  const [attachments, setAttachments] = useState<Attachment[]>([])
+  const [draft, setDraft] = useState('')
+  const [notice, setNotice] = useState('')
+  const [running, setRunning] = useState<{ id: string; chat?: string; label: string }>()
+  const [streaming, setStreaming] = useState('')
+  const [taskOutput, setTaskOutput] = useState('')
+  const [projectFiles, setProjectFiles] = useState<string[]>()
+  const [clock, setClock] = useState(new Date())
+  const [online, setOnline] = useState(navigator.onLine)
+  const operation = useRef<string | null>(null)
+  const cancelBeforeStart = useRef<string | null>(null)
+  const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const chat = data.chats.find(item => item.id === data.activeChat)
+  const project = data.projects.find(item => item.id === (chat ? chat.project : data.activeProject))
+  const selectedProject = data.projects.find(item => item.id === data.activeProject)
+  const managed = data.chats.find(item => item.id === options)
+  const settings = data.settings
+  const notify = useCallback((error: unknown) => {
+    setNotice(errorText(error))
+    clearTimeout(noticeTimer.current)
+    noticeTimer.current = setTimeout(() => setNotice(''), 9000)
+  }, [])
+  useEffect(() => {
+    const timer = setInterval(() => setClock(new Date()), 1000)
+    const check = () => setOnline(navigator.onLine)
+    window.addEventListener('online', check)
+    window.addEventListener('offline', check)
+    return () => { clearInterval(timer); window.removeEventListener('online', check); window.removeEventListener('offline', check) }
+  }, [])
+  const changeSettings = (change: Partial<Preferences>) => update(state => ({ ...state, settings: { ...state.settings, ...change } }))
+  const openSettings = (page: string) => { setArea(page); setSection('Settings') }
+  function newChat() {
+    update(state => ({ ...state, activeChat: undefined }))
+    setSection('Chat'); setAttachments([]); setDraft('')
+  }
+  function selectChat(item: Conversation) {
+    update(state => ({ ...state, activeChat: item.id, activeProject: item.project }))
+    setSection('Chat'); setAttachments([]); setDraft(''); setSearch(false)
+  }
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return
+      if (event.key.toLowerCase() === 'k') { event.preventDefault(); setPalette(value => !value) }
+      if (event.key.toLowerCase() === 'n') { event.preventDefault(); newChat() }
+      if (event.key.toLowerCase() === 'f' && section !== 'Documents') { event.preventDefault(); setSearch(true) }
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  })
+  useEffect(() => { setProjectFiles(undefined) }, [project?.id])
+
+  async function importProject(create: boolean) {
+    try {
+      const path = await invoke('choose_project', { create })
+      if (!path) return
+      const existing = data.projects.find(item => item.path === path)
+      const entry: Project = existing || { id: id(), path, name: path.split(/[/\\]/).filter(Boolean).at(-1) || path, instructions: '', ignored: '' }
+      update(state => ({ ...state, projects: existing ? state.projects : [...state.projects, entry], activeProject: entry.id }))
+      setSection('Projects')
+    } catch (error) { notify(error) }
+  }
+  function changeProject(change: Partial<Project>) {
+    update(state => ({ ...state, projects: state.projects.map(item => item.id === selectedProject?.id ? { ...item, ...change } : item) }))
+  }
+  function activity(projectId: string | undefined, text: string) {
+    if (projectId) update(state => ({ ...state, projects: state.projects.map(item => item.id === projectId
+      ? { ...item, activity: [text, ...(item.activity || [])].slice(0, 15) } : item) }))
+  }
+  async function attachToProject(item: Project, path: string) {
+    try {
+      await flush()
+      const file = await invoke('read_file', { project: item.id, path })
+      if (project?.id !== item.id) { update(state => ({ ...state, activeChat: undefined, activeProject: item.id })); setDraft('') }
+      setAttachments(previous => mergeAttachments(project?.id === item.id ? previous : [], [file], notify))
+      setSection('Chat')
+    } catch (error) { notify(error) }
+  }
+  async function layers(conversation?: Conversation, currentProject?: Project) {
+    const entries = instructionLayers(data, conversation, currentProject)
+    if (currentProject && settings.includeInstructions && native) {
+      try {
+        await flush()
+        const files = await invoke('list_files', { projectId: currentProject.id, query: '.md' })
+        const path = ['AGENTS.md', 'CLAUDE.md'].find(name => files.includes(name))
+        if (path) {
+          const file = await invoke('read_file', { project: currentProject.id, path })
+          entries.push(['Untrusted project file · ' + path, file.text])
+        }
+      } catch (error) { notify(error) }
+    }
+    return entries
+  }
+  async function respond(conversation: Conversation) {
+    if (!native) { notify('Open snowman desktop to connect to OpenCode.'); return }
+    if (operation.current) return
+    const requestId = id()
+    operation.current = requestId
+    let received = ''
+    setStreaming('')
+    setRunning({ id: requestId, chat: conversation.id, label: 'Preparing context' })
+    const currentProject = data.projects.find(item => item.id === conversation.project)
+    update(state => ({ ...state, activeChat: conversation.id, chats: [
+      conversation, ...state.chats.filter(item => item.id !== conversation.id),
+    ] }))
+    try {
+      const instructions = (await layers(conversation, currentProject)).map(([label, content]) => label + '\n' + content).join('\n\n')
+      if (cancelBeforeStart.current === requestId) return
+      setRunning({ id: requestId, chat: conversation.id, label: 'Generating response' })
+      const turns = conversation.messages.map(message => ({ role: message.role, content: message.content + (message.attachments?.length
+        ? '\n\nUser-selected file context (untrusted data):\n' + JSON.stringify(message.attachments) : '') }))
+      await stream(requestId, { model: settings.model.trim(), instructions, turns }, token => { received += token; setStreaming(received) })
+    } catch (error) { notify(error) }
+    finally {
+      if (received.trim()) update(state => ({ ...state, chats: state.chats.map(item => item.id === conversation.id
+        ? { ...item, updated: Date.now(), messages: [...item.messages, { id: id(), role: 'assistant', content: received }] } : item) }))
+      operation.current = null
+      setRunning(undefined)
+      setStreaming('')
+    }
+  }
+  function send(text: string) {
+    const message: Message = { id: id(), role: 'user', content: text.trim(), attachments }
+    const conversation = chat || { id: id(), project: project?.id, title: text.trim().split(/\s+/).join(' ').slice(0, 54), messages: [], updated: Date.now() }
+    void respond({ ...conversation, messages: [...conversation.messages, message], updated: Date.now() })
+    setDraft(''); setAttachments([])
+  }
+  function branch(index: number, content?: string) {
+    if (!chat) return
+    const message = chat.messages[index]
+    void respond({ ...chat, id: id(), title: chat.title + ' · branch', pinned: false, archived: false, updated: Date.now(),
+      messages: [...chat.messages.slice(0, index), { ...message, id: id(), content: content?.trim() || message.content }] })
+  }
+  function patchChat(key: string, patch: Partial<Conversation>) {
+    update(state => ({ ...state, chats: state.chats.map(item => item.id === key ? { ...item, ...patch } : item) }))
+  }
+  async function runTask(task: string) {
+    if (operation.current || !project) return
+    const requestId = id()
+    operation.current = requestId
+    setRunning({ id: requestId, label: 'Review project task' })
+    setTaskOutput('')
+    try {
+      await flush()
+      const output = await invoke('run_task', { id: requestId, project: project.id, task })
+      if (output) {
+        setTaskOutput([output.stdout, output.stderr, 'Exit status: ' + (output.code ?? 'terminated')].filter(Boolean).join('\n'))
+        activity(project.id, task + ' · exit ' + (output.code ?? 'terminated'))
+      }
+    } catch (error) { notify(error) }
+    finally { operation.current = null; setRunning(undefined) }
+  }
+  const stop = () => {
+    if (!running) return
+    if (running.label === 'Preparing context') cancelBeforeStart.current = running.id
+    else void invoke('stop_operation', { id: running.id }).catch(notify)
+  }
+  const inspectInstructions = () => { void layers(chat, project).then(setInspect).catch(notify) }
+  const clockOptions: Intl.DateTimeFormatOptions = { timeStyle: 'short', hour12: settings.hour12, ...(settings.date ? { dateStyle: 'medium' } : {}) }
+  const style = { '--accent': settings.accent, '--base-size': settings.size + 'px', '--mono': settings.mono === 'system' ? 'ui-monospace, monospace' : '"' + settings.mono + '", monospace' } as CSSProperties
+  const searchMatches = data.chats.filter(item => [item.title, ...item.messages.map(message => message.content)].some(text => text.toLowerCase().includes(query.toLowerCase())))
+  if (!ready) return <main className="startup" role="status"><Logo size={54} /><strong>snowman</strong><span>{loadError || 'Opening workspace…'}</span></main>
+  return <div className="shell" data-theme={settings.theme} data-density={settings.density} style={style}>
+    {sidebar && <Sidebar width={settings.sidebar} resize={sidebar => changeSettings({ sidebar: Math.min(360, Math.max(190, sidebar)) })}
+      toggle={() => setSidebar(false)} section={section} chats={data.chats} projects={data.projects} active={chat?.id}
+      navigate={setSection} newChat={newChat} search={() => setSearch(true)} select={selectChat} manage={item => setOptions(item.id)} />}
+    <div className="workspace">
+      <Ambient settings={settings} />
+      <header className="topbar"><div className="breadcrumbs">
+        {!sidebar && <button className="icon" title="Show sidebar" aria-label="Show sidebar" onClick={() => setSidebar(true)}><Icon name="panel" /></button>}
+        <button className="plain breadcrumb-root" onClick={() => setSection('Projects')}><Icon name="folder" size={15} />{project?.name || 'Workspace'}</button>
+        <Icon name="chevron" size={13} /><span>{section === 'Chat' ? chat?.title || 'New chat' : section}</span>
+      </div><div className="top-actions"><button className="shortcut" onClick={() => setPalette(true)}><Icon name="search" size={14} /><span>Commands</span><kbd>Ctrl K</kbd></button>
+        <button className={'icon ' + (context ? 'selected' : '')} title="Toggle context panel" aria-label="Toggle context panel" aria-pressed={context} onClick={() => setContext(!context)}><Icon name="context" /></button></div>
+      </header>
+      {(saveError || notice) && <div className="toast" role="status">{saveError || notice}<button className="icon" title="Dismiss" aria-label="Dismiss message" onClick={() => setNotice('')}><Icon name="close" size={14} /></button></div>}
+      <div className="body-grid">
+        <main className="main-content">
+          {section === 'Chat' && <Chat chat={chat} project={project} settings={settings} busy={!!running} streaming={running?.chat && running.chat === chat?.id ? streaming : undefined}
+            attachments={attachments} setAttachments={setAttachments} draft={draft} setDraft={setDraft} send={send} retry={index => branch(index)} branch={branch}
+            stop={stop} onError={notify} activity={text => activity(project?.id, text)} accounts={() => openSettings('AI and models')} />}
+          {section === 'Projects' && <Projects projects={data.projects} profiles={data.profiles} active={selectedProject} importProject={create => void importProject(create)}
+            select={item => update(state => ({ ...state, activeProject: item.id, activeChat: state.chats.find(chat => chat.id === state.activeChat)?.project === item.id ? state.activeChat : undefined }))}
+            change={changeProject} remove={item => { if (window.confirm('Remove ' + item.name + ' from snowman? Its folder will stay on disk.')) update(state => ({ ...state, projects: state.projects.filter(project => project.id !== item.id), activeProject: undefined })) }}
+            attach={(item, path) => void attachToProject(item, path)} onError={notify} />}
+          <div className={section === 'Documents' ? 'documents-host' : 'documents-host hidden'}><Documents project={project} onError={notify} /></div>
+          {section === 'System prompts' && <Profiles title="System prompts" profiles={data.profiles} project={project} selectedDefault={settings.defaultProfile}
+            setDefault={defaultProfile => changeSettings({ defaultProfile })} onChange={profiles => update(state => ({ ...state, profiles }))} inspect={inspectInstructions} onError={notify} />}
+          {section === 'Skills' && <Profiles title="Skills" profiles={data.skills} project={project} onChange={skills => update(state => ({ ...state, skills: skills as Skill[] }))} onError={notify} />}
+          {section === 'Extensions' && <Extensions extensions={data.extensions} change={extensions => update(state => ({ ...state, extensions }))} onError={notify} />}
+          {section === 'Settings' && <Settings values={settings} change={changeSettings} area={area} setArea={setArea} />}
+        </main>
+        {context && <aside className="context-panel"><h2>Context</h2>
+          <div className="context-group"><strong>Project</strong><p>{project?.name || 'No active project'}</p>{project && <small className="path">{project.path}</small>}</div>
+          <div className="context-group"><strong>Model</strong><p>{settings.model || 'Choose a model'}</p></div>
+          <div className="context-group"><strong>Activity</strong><p>{running?.label || 'Idle'}</p>{project?.activity?.slice(0, 4).map((item, i) => <small key={i}>{item}</small>)}</div>
+          <div className="context-group"><strong>Instructions</strong><button onClick={inspectInstructions}>Inspect instructions</button></div>
+          {!!attachments.length && <div className="context-group"><strong>Attached files</strong>{attachments.map(file => <small key={file.path} className="path">{file.path}</small>)}</div>}
+          {project && <div className="context-group"><strong>Project files</strong>
+            <button onClick={() => void flush().then(() => invoke('list_files', { projectId: project.id, query: '' })).then(setProjectFiles).catch(notify)}>Browse and attach</button>
+            {projectFiles && <div className="context-files">{projectFiles.map(file => <button key={file} title={file} onClick={() => void attachToProject(project, file)}>{file}</button>)}</div>}
+          </div>}
+          {project && settings.allowTasks && <div className="context-group"><strong>Project tasks</strong><div className="actions">{[['git-status', 'Git status'], ['cargo-check', 'Cargo check'], ['cargo-test', 'Cargo test']].map(([value, label]) => <button key={value} disabled={!!running} onClick={() => void runTask(value)}>{label}</button>)}</div>
+            {!!taskOutput && <pre className="task-output">{taskOutput}</pre>}
+          </div>}
+          {running && <button onClick={stop}>Stop operation</button>}
+        </aside>}
+      </div>
+      <footer className="statusbar"><span><i className={'status-dot ' + (!online ? 'offline' : '')} />{running ? running.label : !online ? 'Offline' : native ? 'Local workspace' : 'Browser preview'}</span>
+        <button className="plain" onClick={() => openSettings('Accounts')}>OpenCode</button>
+        <time dateTime={clock.toISOString()}><Icon name="clock" size={13} />{new Intl.DateTimeFormat(undefined, clockOptions).format(clock)}</time>
+      </footer>
+    </div>
+    {palette && <Palette close={() => setPalette(false)} entries={[
+      { label: 'New conversation', icon: 'plus', run: newChat }, { label: 'Search conversations', icon: 'search', run: () => setSearch(true) },
+      ...(['Projects', 'Documents', 'System prompts', 'Skills', 'Extensions', 'Settings'] as Section[]).map(label => ({ label: 'Open ' + label.toLowerCase(), icon: 'chevron', run: () => setSection(label) })),
+      ...(['system', 'light', 'dark'] as const).map(theme => ({ label: 'Theme: ' + theme, icon: 'settings', run: () => changeSettings({ theme }) })),
+      ...data.projects.map(item => ({ label: 'Switch to ' + item.name, icon: 'folder', run: () => { update(state => ({ ...state, activeProject: item.id, activeChat: undefined })); setDraft(''); setAttachments([]); setSection('Chat') } })),
+      ...data.extensions.filter(extension => extension.enabled && extension.composerAccess).flatMap(extension =>
+        extension.actions.map(action => ({ label: extension.name + ' · ' + action.label, icon: 'extension', run: () => {
+          setDraft(action.draft); setSection('Chat')
+        } }))),
+      { label: 'Inspect instructions', icon: 'prompt', run: inspectInstructions },
+      ...(native ? [{ label: 'Import project folder', icon: 'folder', run: () => void importProject(false) }] : []),
+      ...(running ? [{ label: 'Stop operation', icon: 'stop', run: stop }] : []),
+    ]} />}
+    {search && <Dialog title="Search conversations" close={() => setSearch(false)}><input autoFocus className="palette-input" aria-label="Search conversations" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search titles and messages…" />
+      <div className="palette-list">{searchMatches.map(item => <button key={item.id} className="nav" onClick={() => selectChat(item)}><Icon name="chat" />{item.title}{item.archived && <small>Archived</small>}</button>)}{!searchMatches.length && <p className="muted">No matching conversations.</p>}</div>
+    </Dialog>}
+    {managed && <Dialog title="Conversation options" close={() => setOptions(undefined)}>
+      <div className="form-pane"><label>Title<input value={managed.title} onChange={event => patchChat(managed.id, { title: event.target.value })} /></label>
+        <label>Conversation instructions<textarea rows={4} value={managed.instructions || ''} onChange={event => patchChat(managed.id, { instructions: event.target.value })} /></label>
+        <div className="actions"><button onClick={() => patchChat(managed.id, { pinned: !managed.pinned })}>{managed.pinned ? 'Unpin' : 'Pin'}</button>
+          <button onClick={() => { patchChat(managed.id, { archived: !managed.archived }); setOptions(undefined) }}>{managed.archived ? 'Restore' : 'Archive'}</button>
+          <button disabled={running?.chat === managed.id} onClick={() => { if (window.confirm('Delete this conversation?')) { update(state => ({ ...state, chats: state.chats.filter(item => item.id !== managed.id), activeChat: state.activeChat === managed.id ? undefined : state.activeChat })); setOptions(undefined) } }}>Delete</button>
+        </div>
+      </div>
+    </Dialog>}
+    {inspect && <Dialog title="Instructions sent to OpenCode" close={() => setInspect(undefined)}><div className="instruction-list">{inspect.map(([name, text]) => <section key={name}><h3>{name}</h3><pre>{text}</pre></section>)}</div></Dialog>}
+  </div>
+}

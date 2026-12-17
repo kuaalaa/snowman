@@ -1,0 +1,22 @@
+pkgname=snowman
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Desktop workspace for coding with AI'
+arch=('x86_64' 'aarch64')
+depends=('webkit2gtk-4.1' 'gtk3' 'dbus' 'xdg-utils')
+makedepends=('cargo' 'nodejs' 'pnpm' 'pkgconf')
+source=()
+
+build() {
+  cd "$startdir"
+  pnpm install
+  pnpm build
+  cargo build --release --manifest-path src-tauri/Cargo.toml
+}
+
+package() {
+  cd "$startdir"
+  install -Dm755 src-tauri/target/release/snowman "$pkgdir/usr/bin/snowman"
+  install -Dm644 packaging/arch/snowman.desktop "$pkgdir/usr/share/applications/snowman.desktop"
+  install -Dm644 public/snowman.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/snowman.svg"
+}

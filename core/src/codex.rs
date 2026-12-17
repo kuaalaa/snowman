@@ -20,7 +20,7 @@ pub async fn run(
     prompt: Vec<u8>,
     cancel: CancellationToken,
     mut emit: impl FnMut(&str) -> Result<()>,
-) -> Result<()> {
+) -> Result<crate::usage::Usage> {
     // Never run in an imported repository or pass conversation data on the command line.
     let directory = tempfile::tempdir()?;
     let mut command = Command::new("codex");
@@ -75,6 +75,7 @@ pub async fn run(
             drop(input);
             let mut emitted = false;
             let mut completed = false;
+            let mut usage = crate::usage::Usage::default();
             while let Some(line) = lines.next_line().await? {
                 let event: Value = serde_json::from_str(&line).context("Invalid Codex event")?;
                 ensure!(
@@ -82,6 +83,7 @@ pub async fn run(
                     "Codex failed. Check your account and access to this model."
                 );
                 if event["type"] == "turn.completed" {
+                    usage.observe(&event);
                     completed = true;
                 }
                 if let Some(text) = assistant_text(&event) {
@@ -94,10 +96,10 @@ pub async fn run(
             }
             ensure!(child.wait().await?.success() && completed && emitted,
             "Codex returned no complete answer. Check your login, CLI version and model access.");
-            Ok(())
+            Ok(usage)
         };
     tokio::select! {
-        _ = cancel.cancelled() => Ok(()),
+        _ = cancel.cancelled() => Ok(Default::default()),
         result = tokio::time::timeout(Duration::from_secs(300), session) => result.context("Codex timed out")?,
     }
 }
@@ -114,4 +116,48 @@ mod tests {
         event["item"]["type"] = json!("agent_message");
         assert_eq!(assistant_text(&event), Some("hidden"));
     }
+}
+
+pub async fn limits() -> Result<Vec<crate::usage::Window>> {
+    use serde_json::json;
+    let directory = tempfile::tempdir()?;
+    let mut child = Command::new("codex")
+        .current_dir(directory.path())
+        .args(["app-server", "-c", "cli_auth_credentials_store=\"keyring\""])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .context("Install the Codex CLI to check limits")?;
+    let mut input = child.stdin.take().context("Codex input unavailable")?;
+    let mut lines =
+        BufReader::new(child.stdout.take().context("Codex output unavailable")?).lines();
+    let read = async {
+        let init = json!({"id":1,"method":"initialize","params":{"clientInfo":{"name":"snowman","version":"0.1.0"}}});
+        input.write_all(format!("{init}\n").as_bytes()).await?;
+        while let Some(line) = lines.next_line().await? {
+            let event: Value = serde_json::from_str(&line)?;
+            if event["id"] == 1 {
+                input.write_all(b"{\"method\":\"initialized\"}\n{\"method\":\"account/rateLimits/read\",\"id\":2}\n").await?;
+            } else if event["id"] == 2 {
+                let rates = &event["result"]["rateLimits"];
+                let windows: Vec<_> = ["primary", "secondary"]
+                    .iter()
+                    .filter_map(|k| {
+                        serde_json::from_value::<crate::usage::Window>(rates[*k].clone()).ok()
+                    })
+                    .collect();
+                ensure!(
+                    !windows.is_empty(),
+                    "No Codex limits reported. Check your Codex sign-in."
+                );
+                return Ok(windows);
+            }
+        }
+        anyhow::bail!("Codex limits unavailable")
+    };
+    let result = tokio::time::timeout(Duration::from_secs(12), read).await;
+    let _ = child.kill().await;
+    result.context("Codex limit check timed out")?
 }

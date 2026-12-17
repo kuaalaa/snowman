@@ -1,3 +1,4 @@
+import { useSlash, type Command } from './Slash'
 import { ModelPicker } from '../components/ModelPicker'
 import { Winter, Skeleton } from '../components/Winter'
 import { useEffect, useRef, useState } from 'react'
@@ -13,6 +14,7 @@ const examples = [
   { label: 'Review a change', draft: 'Review the attached changes for correctness, regressions and missing tests.' },
 ]
 type Props = {
+  commands: Command[];
   chat?: Conversation; project?: Project; settings: Settings; busy: boolean; streaming?: string;
   attachments: Attachment[]; setAttachments: (files: Attachment[]) => void; draft: string; setDraft: (text: string | ((previous: string) => string)) => void;
   send: (text: string) => void; retry: (index: number) => void; branch: (index: number, content: string) => void;
@@ -20,6 +22,10 @@ type Props = {
 }
 export function Chat(props: Props) {
   const { chat, project, settings, busy, streaming, attachments, setAttachments, draft, setDraft, send, retry, branch, stop, onError, activity } = props
+  const slash = useSlash(draft, setDraft, props.commands, onError)
+  function submit() {
+    if (!slash.submit() && !busy && native && draft.trim()) send(draft.startsWith('//') ? draft.slice(1) : draft)
+  }
   const [editing, setEditing] = useState<number | null>(null)
   const [edit, setEdit] = useState('')
   const tail = useRef<HTMLDivElement>(null)
@@ -81,20 +87,22 @@ export function Chat(props: Props) {
     </div>
     <div className="compose-area">
       {!native && <div className="desktop-note">Desktop runtime required for chat and project files.</div>}
-      <form className="composer" onSubmit={event => { event.preventDefault(); if (!busy && draft.trim()) send(draft) }}>
+      <form className="composer" onSubmit={event => { event.preventDefault(); submit() }}>
         {!!attachments.length && <div className="chips">{attachments.map(item => <span key={item.path}>{basename(item.path)}<button type="button" className="icon" title="Remove attachment" aria-label={'Remove ' + basename(item.path)} onClick={() => setAttachments(attachments.filter(file => file.path !== item.path))}><Icon name="close" size={12} /></button></span>)}</div>}
-        <textarea ref={textarea} aria-label="Message" placeholder="Describe a task or ask a question…" rows={2} value={draft} onChange={event => setDraft(event.target.value)}
+        {slash.menu}
+        <textarea aria-controls={slash.menu ? 'slash-list' : undefined} aria-activedescendant={slash.menu ? 'slash-' + slash.active : undefined} ref={textarea} aria-label="Message" placeholder="Describe a task or type / for commands…" rows={2} value={draft} onChange={event => setDraft(event.target.value)}
           onKeyDown={event => {
+            if (slash.keydown(event)) return
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault()
-              if (!busy && draft.trim() && native) send(draft)
+              submit()
             }
           }} />
         {voice.partial && <div className="partial" role="status">{voice.partial}</div>}
         {voice.status !== 'idle' && <div className="partial" role="status">{voice.status === 'recording' ? 'Recording…' : voice.status === 'transcribing' ? 'Transcribing…' : 'Requesting microphone…'}</div>}
         <div className="composer-tools">
           <ModelPicker settings={settings} change={props.changeSettings} configure={props.accounts} />
-          <button className="icon" type="button" title="Attach text files" aria-label="Attach text files" disabled={!native || busy} onClick={() => void attach()}><Icon name="clip" /></button>
+          <button className="icon attach" type="button" title="Attach text files" aria-label="Attach text files" disabled={!native || busy} onClick={() => void attach()}><Icon name="clip" /></button>
           <button className={'icon ' + (voice.status === 'recording' ? 'recording' : '')} type="button" aria-label={voice.status === 'recording' ? 'Stop dictation' : 'Start dictation'} title={settings.voice === 'off' ? 'Enable dictation in Voice settings' : 'Toggle dictation'} disabled={settings.voice === 'off'} onClick={() => void voice.toggle()}><Icon name="mic" /></button>
           {busy ? <button className="send" type="button" aria-label="Stop" title="Stop" onClick={stop}><Icon name="stop" /></button> : <button className="send" type="submit" aria-label="Send message" title="Send message" disabled={!native || !draft.trim()}><Icon name="up" /></button>}
         </div>

@@ -27,7 +27,7 @@ pub async fn stream(
     request: Request,
     cancel: CancellationToken,
     mut emit: impl FnMut(&str) -> Result<()>,
-) -> Result<()> {
+) -> Result<crate::usage::Usage> {
     ensure!(
         request.provider.accepts(&request.model),
         "Choose a model from the provider list"
@@ -69,11 +69,12 @@ pub async fn stream(
             client()?
                 .post(CONSOLE_CHAT)
                 .bearer_auth(secret)
-                .json(&json!({"model":request.model,"messages":messages,"stream":true}))
+                .json(&json!({"model":request.model,"messages":messages,"stream":true,"stream_options":{"include_usage":true}}))
         }
     };
+    let mut usage = crate::usage::Usage::default();
     let response = tokio::select! {
-        _ = cancel.cancelled() => return Ok(()),
+        _ = cancel.cancelled() => return Ok(usage),
         response = request.send() => checked(response)?,
     };
     let mut source = response.bytes_stream();
@@ -81,7 +82,7 @@ pub async fn stream(
     let mut finished = false;
     loop {
         let next = tokio::select! {
-            _ = cancel.cancelled() => return Ok(()),
+            _ = cancel.cancelled() => return Ok(usage),
             chunk = source.next() => chunk,
         };
         let Some(chunk) = next else { break };
@@ -103,15 +104,16 @@ pub async fn stream(
                     finished,
                     "Provider ended the stream before returning a completion"
                 );
-                return Ok(());
+                return Ok(usage);
             }
             let event: Value = serde_json::from_str(data).context("Invalid response event")?;
+            usage.observe(&event);
             finished |= process_event(&event, &mut emit)?;
         }
         buffer.drain(..consumed);
     }
     ensure!(finished, "Provider closed the stream early");
-    Ok(())
+    Ok(usage)
 }
 
 pub async fn transcribe(audio: Vec<u8>, mime: &str) -> Result<String> {

@@ -87,3 +87,14 @@ Import a folder from **Projects** and open a chat in that project. Use **Context
 ## Verification status
 
 The frontend production bundle, Rust core tests, and native release build were exercised on an Arch-family development machine. The installed app opened from a desktop launcher in Hyprland. Windows installers, live provider requests and microphone capture still require verification on the target platforms. The build workflow defines native jobs for Arch Linux and Windows.
+
+## Slash commands
+
+Type `/` in the composer, use the arrow keys and Enter to run a command, or press Tab to complete its name. Use `/help` for the full list and `//` to send a literal leading slash. Commands run locally without generating a reply.
+
+- `/usage` shows saved chat activity and token counts where reported. Counts start with this version. Shared messages are counted once across saved chats. These totals do not represent the provider bill.
+- `/limits` requests Codex account usage windows and reset times from the signed-in Codex CLI. This also appears in `/usage` when using Codex.
+- `/export` or `/export Project notes` opens a Markdown save dialog. The export includes saved message text, excluding raw attachments and instruction layers.
+- `/new`, `/search text`, `/rename title`, `/pin`, `/archive`, `/copy`, `/attach`, `/detach`, `/model` and `/stop` control chats.
+- `/projects`, `/open`, `/docs`, `/prompts`, `/instructions`, `/skills`, `/extensions`, `/accounts`, `/settings`, `/shortcuts` and `/palette` open workspace tools.
+- `/context`, `/sidebar`, `/theme dark`, `/theme light`, `/theme system` and `/snow` change the workspace appearance.

@@ -156,3 +156,17 @@
   .winter { width: 170px; height: 60px; }
   .winter .logo { top: 1px; }
 }
+.composer { position: relative; }
+.slash-menu {
+  position: absolute; z-index: 6; bottom: calc(100% + 8px); left: 0;
+  width: min(450px, 100%); max-height: min(32dvh, 262px); overflow-y: auto;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 14px;
+  padding: 5px; box-shadow: 0 6px 24px #0002; overscroll-behavior: contain;
+}
+.slash-menu button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; padding: 9px 10px; font-size: 13px; }
+.slash-menu button[aria-selected=true] { background: var(--selected); }
+.slash-menu strong { font-weight: 570; min-width: 92px; }
+.slash-menu span, .slash-menu svg, .usage small { color: var(--muted); }
+.slash-menu span { font-size: 12px; }
+.usage { display: grid; gap: 14px; padding: 6px; font-size: 13px; }
+.usage section { display: grid; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }

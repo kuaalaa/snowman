@@ -67,12 +67,17 @@ async fn has_credential(provider: String) -> Reply<bool> {
 }
 
 #[tauri::command]
+async fn codex_limits() -> Reply<Vec<snowman_core::usage::Window>> {
+    snowman_core::codex_limits().await.map_err(message)
+}
+
+#[tauri::command]
 async fn stream_chat(
     state: State<'_, AppState>,
     id: String,
     request: inference::Request,
     channel: Channel<String>,
-) -> Reply<()> {
+) -> Reply<snowman_core::usage::Usage> {
     let token = state.start(id)?;
     let result = inference::stream(request, token, |text| {
         channel.send(text.to_owned()).map_err(anyhow::Error::from)
@@ -222,6 +227,7 @@ fn main() {
             load_workspace,
             save_workspace,
             has_credential,
+            codex_limits,
             stream_chat,
             stop_operation,
             run_task,

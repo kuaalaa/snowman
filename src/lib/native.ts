@@ -1,7 +1,9 @@
 import type { Provider } from './providers'
-import type { Attachment, Document, Message, Workspace } from './model'
+import type { Attachment, Document, Message, TokenUsage, Workspace } from './model'
 
+export type LimitWindow = { usedPercent: number; resetsAt: number | null; windowDurationMins: number | null }
 type ResultMap = {
+  codex_limits: LimitWindow[]
   has_credential: boolean
   load_workspace: { revision: number; data: Workspace | null }
   save_workspace: number
@@ -15,7 +17,7 @@ type ResultMap = {
   preview_edit: { diff: string; version: string | null }
   apply_edit: boolean
   run_task: { stdout: string; stderr: string; code: number | null } | null
-  stream_chat: void
+  stream_chat: TokenUsage
   stop_operation: void
   transcribe: string
   account_connect: void
@@ -27,6 +29,7 @@ type ResultMap = {
 
 type ChatRequest = { provider: Provider; model: string; instructions: string; turns: Pick<Message, 'role' | 'content'>[] }
 type InputMap = {
+  codex_limits: undefined
   has_credential: { provider: string }
   load_workspace: undefined
   save_workspace: { revision: number; data: Workspace }

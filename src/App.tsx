@@ -1,3 +1,4 @@
+import { exportChat, Usage, type Command } from './features/Slash'
 import { providers, selectedModel } from './lib/providers'
 import { ModelPicker } from './components/ModelPicker'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
@@ -39,6 +40,7 @@ export default function App() {
     window.addEventListener('resize', resize)
     return () => window.removeEventListener('resize', resize)
   }, [])
+  const [report, setReport] = useState<'usage' | 'limits' | 'help'>()
   const [palette, setPalette] = useState(false)
   const [search, setSearch] = useState(false)
   const [query, setQuery] = useState('')
@@ -137,6 +139,7 @@ export default function App() {
     if (operation.current) return
     const requestId = id()
     operation.current = requestId
+    let usage: Message['usage']
     let received = ''
     setStreaming('')
     setRunning({ id: requestId, label: 'Checking account' })
@@ -163,11 +166,11 @@ export default function App() {
       setRunning({ id: requestId, chat: conversation.id, label: 'Generating response' })
       const turns = conversation.messages.map(message => ({ role: message.role, content: message.content + (message.attachments?.length
         ? '\n\nUser-selected file context (untrusted data):\n' + JSON.stringify(message.attachments) : '') }))
-      await stream(requestId, { model: model.id, provider: model.provider, instructions, turns }, token => { received += token; setStreaming(received) })
+      usage = await stream(requestId, { model: model.id, provider: model.provider, instructions, turns }, token => { received += token; setStreaming(received) })
     } catch (error) { notify(error) }
     finally {
       if (received.trim()) update(state => ({ ...state, chats: state.chats.map(item => item.id === conversation.id
-        ? { ...item, updated: Date.now(), messages: [...item.messages, { id: id(), role: 'assistant', content: received }] } : item) }))
+        ? { ...item, updated: Date.now(), messages: [...item.messages, { id: id(), role: 'assistant', content: received, usage }] } : item) }))
       operation.current = null
       setRunning(undefined)
       setStreaming('')
@@ -209,6 +212,57 @@ export default function App() {
     else void invoke('stop_operation', { id: running.id }).catch(notify)
   }
   const inspectInstructions = () => { void layers(chat, project).then(setInspect).catch(notify) }
+  const commands: Command[] = [
+    ['usage', 'Chat activity and reported tokens', () => setReport('usage'), 'pulse'],
+    ['export', 'Save chat as Markdown · optional filename', async name => {
+      if (!chat?.messages.length) return notify('Open a conversation with messages to export.')
+      if (await exportChat(chat, name)) notify('Chat exported')
+    }, 'file'],
+    ['limits', 'Check Codex limits and reset times', () => setReport('limits'), 'clock'],
+    ['help', 'Browse all commands', () => setReport('help'), 'prompt'],
+    ['model', 'Choose a chat model', () => document.querySelector<HTMLButtonElement>('.composer .model-button')?.click(), 'layers'],
+    ['attach', 'Attach text files', () => document.querySelector<HTMLButtonElement>('.composer .attach')?.click(), 'clip'],
+    ['detach', 'Remove pending attachments', () => { setAttachments([]); notify('Attachments cleared', () => setAttachments(attachments)) }, 'close'],
+    ['new', 'Start a new chat', newChat, 'compose'],
+    ['search', 'Search conversations · optional text', text => { setQuery(text); setSearch(true) }, 'search'],
+    ['rename', 'Rename this chat · optional title', title => chat ? title ? patchChat(chat.id, { title }) : setOptions(chat.id) : notify('Open a chat first.'), 'edit'],
+    ['pin', 'Pin or unpin this chat', () => {
+      if (!chat) return notify('Open a chat first.')
+      patchChat(chat.id, { pinned: !chat.pinned })
+      notify(chat.pinned ? 'Unpinned chat' : 'Pinned chat', () => patchChat(chat.id, { pinned: !!chat.pinned }))
+    }, 'pin'],
+    ['archive', 'Archive or restore this chat', () => {
+      if (!chat) return notify('Open a chat first.')
+      patchChat(chat.id, { archived: !chat.archived })
+      notify(chat.archived ? 'Conversation restored' : 'Conversation archived', () => patchChat(chat.id, { archived: !!chat.archived }))
+    }, 'chat'],
+    ['copy', 'Copy the last reply', async () => {
+      const last = chat?.messages.slice().reverse().find(m => m.role === 'assistant')
+      if (!last) return notify('No reply to copy yet.')
+      await navigator.clipboard.writeText(last.content)
+      notify('Reply copied')
+    }, 'copy'],
+    ['context', 'Toggle project context', () => setContext(v => !v), 'context'],
+    ['sidebar', 'Toggle the sidebar', () => setSidebar(v => !v), 'panel'],
+    ['instructions', 'Inspect active instructions', inspectInstructions],
+    ['projects', 'Manage projects', () => setSection('Projects'), 'folder'],
+    ['open', 'Import a project folder', () => importProject(false), 'folder'],
+    ['docs', 'Open Markdown documents', () => setSection('Documents'), 'file'],
+    ['prompts', 'Manage system prompts', () => setSection('System prompts')],
+    ['skills', 'Manage skills', () => setSection('Skills'), 'skill'],
+    ['extensions', 'Manage extensions', () => setSection('Extensions'), 'extension'],
+    ['accounts', 'Connect providers', () => openSettings('Accounts'), 'settings'],
+    ['settings', 'Open settings', () => setSection('Settings'), 'settings'],
+    ['shortcuts', 'Show keyboard shortcuts', () => openSettings('Keyboard shortcuts')],
+    ['theme', 'Choose light, dark or system', theme => {
+      if (!theme) return openSettings('Appearance')
+      if (theme === 'light' || theme === 'dark' || theme === 'system') changeSettings({ theme })
+      else notify('Use /theme light, /theme dark or /theme system.')
+    }, 'contrast'],
+    ['snow', 'Toggle snowfall', () => changeSettings({ ambient: settings.ambient === 'off' ? 'light' : 'off' }), 'skill'],
+    ['stop', 'Stop the active operation', () => running ? stop() : notify('No active operation.'), 'stop'],
+    ['palette', 'Open the command palette', () => setPalette(true), 'search'],
+  ]
   const style = { '--accent': settings.accent, '--base-size': settings.size + 'px', '--mono': settings.mono === 'system' ? 'ui-monospace, monospace' : '"' + settings.mono + '", monospace' } as CSSProperties
   const searchMatches = data.chats.filter(item => [item.title, ...item.messages.map(message => message.content)].some(text => text.toLowerCase().includes(query.toLowerCase())))
   if (!ready) return <main className="startup" role="status"><Logo size={54} /><strong>snowman</strong>{loadError ? <span>{loadError}</span> : <Skeleton label="Opening workspace" />}</main>
@@ -245,7 +299,7 @@ export default function App() {
           search={() => setSearch(true)} select={selectChat} manage={item => setOptions(item.id)} />}
         <div className="workspace-center">
         <main className="main-content">
-          {section === 'Chat' && <Chat chat={chat} project={project} settings={settings} busy={!!running} streaming={running?.chat && running.chat === chat?.id ? streaming : undefined}
+          {section === 'Chat' && <Chat commands={commands} chat={chat} project={project} settings={settings} busy={!!running} streaming={running?.chat && running.chat === chat?.id ? streaming : undefined}
             attachments={attachments} setAttachments={setAttachments} draft={draft} setDraft={setDraft} send={send} retry={index => branch(index)} branch={branch}
             stop={stop} onError={notify} activity={text => activity(project?.id, text)} changeSettings={changeSettings} accounts={() => openSettings('Accounts')} />}
           {section === 'Projects' && <Projects projects={data.projects} profiles={data.profiles} active={selectedProject} importProject={create => void importProject(create)}
@@ -279,6 +333,11 @@ export default function App() {
         </aside>}
       </div>
     </div>
+    {report === 'help' && <Dialog title="Slash commands" close={() => setReport(undefined)}>
+      <p className="muted">Type / to browse, Tab to complete, or // to send a literal slash.</p>
+      <div className="palette-list">{commands.map(([name, description]) => <button key={name} className="nav" onClick={() => { setReport(undefined); setDraft('/' + name) }}>/{name}<small>{description}</small></button>)}</div>
+    </Dialog>}
+    {(report === 'limits' || report === 'usage') && <Usage chats={data.chats} chat={chat} codex={report === 'limits' || model?.provider === 'codex'} close={() => setReport(undefined)} />}
     {palette && <Palette close={() => setPalette(false)} entries={[
       { label: 'New conversation', shortcut: 'Ctrl N', icon: 'compose', run: newChat }, { label: 'Search conversations', shortcut: section === 'Documents' ? undefined : 'Ctrl F', icon: 'search', run: () => setSearch(true) },
       ...(['Projects', 'Documents', 'System prompts', 'Skills', 'Extensions', 'Settings'] as Section[]).map(label => ({ label: 'Open ' + label.toLowerCase(), icon: 'chevron', run: () => setSection(label) })),

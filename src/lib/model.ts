@@ -11,7 +11,8 @@ export type Settings = {
   globalInstructions: string;
 }
 export type Attachment = { path: string; text: string }
-export type Message = { id: string; role: 'user' | 'assistant'; content: string; attachments?: Attachment[] }
+export type TokenUsage = { input: number | null; output: number | null }
+export type Message = { usage?: TokenUsage; id: string; role: 'user' | 'assistant'; content: string; attachments?: Attachment[] }
 export type Chat = { id: string; title: string; project?: string; messages: Message[]; updated: number; pinned?: boolean; archived?: boolean; instructions?: string }
 export type Project = { id: string; name: string; path: string; pinned?: boolean; profile?: string; instructions: string; ignored: string; activity?: string[] }
 export type Profile = { id: string; name: string; text: string }

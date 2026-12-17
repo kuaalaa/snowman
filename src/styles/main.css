@@ -64,8 +64,6 @@ svg { flex-shrink: 0; }
 .selected { background: var(--selected); color: var(--ink); }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .inline { display: inline-flex !important; align-items: center; flex-direction: row !important; gap: 8px; }
-.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
-.status-dot.offline { background: var(--muted); }
 .path { overflow-wrap: anywhere; }
 .hidden { display: none !important; }
 .startup { height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 13px; }

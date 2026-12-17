@@ -51,8 +51,6 @@ export default function App() {
   const [streaming, setStreaming] = useState('')
   const [taskOutput, setTaskOutput] = useState('')
   const [undo, setUndo] = useState<() => void>()
-  const [clock, setClock] = useState(new Date())
-  const [online, setOnline] = useState(navigator.onLine)
   const operation = useRef<string | null>(null)
   const cancelBeforeStart = useRef<string | null>(null)
   const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -68,13 +66,6 @@ export default function App() {
     setNotice(errorText(error))
     clearTimeout(noticeTimer.current)
     noticeTimer.current = setTimeout(() => { setNotice(''); setUndo(undefined) }, 9000)
-  }, [])
-  useEffect(() => {
-    const timer = setInterval(() => setClock(new Date()), 1000)
-    const check = () => setOnline(navigator.onLine)
-    window.addEventListener('online', check)
-    window.addEventListener('offline', check)
-    return () => { clearInterval(timer); window.removeEventListener('online', check); window.removeEventListener('offline', check) }
   }, [])
   const changeSettings = (change: Partial<Preferences>) => update(state => ({ ...state, settings: { ...state.settings, ...change } }))
   const openSettings = (page: string) => { setArea(page); setSection('Settings') }
@@ -218,7 +209,6 @@ export default function App() {
     else void invoke('stop_operation', { id: running.id }).catch(notify)
   }
   const inspectInstructions = () => { void layers(chat, project).then(setInspect).catch(notify) }
-  const clockOptions: Intl.DateTimeFormatOptions = { timeStyle: 'short', hour12: settings.hour12, ...(settings.date ? { dateStyle: 'medium' } : {}) }
   const style = { '--accent': settings.accent, '--base-size': settings.size + 'px', '--mono': settings.mono === 'system' ? 'ui-monospace, monospace' : '"' + settings.mono + '", monospace' } as CSSProperties
   const searchMatches = data.chats.filter(item => [item.title, ...item.messages.map(message => message.content)].some(text => text.toLowerCase().includes(query.toLowerCase())))
   if (!ready) return <main className="startup" role="status"><Logo size={54} /><strong>snowman</strong>{loadError ? <span>{loadError}</span> : <Skeleton label="Opening workspace" />}</main>
@@ -253,6 +243,7 @@ export default function App() {
         {sidebar && <Sidebar navigate={setSection} newChat={newChat} width={settings.sidebar} resize={sidebar => changeSettings({ sidebar: Math.min(360, Math.max(190, sidebar)) })}
           section={section} chats={data.chats} projects={data.projects} active={chat?.id}
           search={() => setSearch(true)} select={selectChat} manage={item => setOptions(item.id)} />}
+        <div className="workspace-center">
         <main className="main-content">
           {section === 'Chat' && <Chat chat={chat} project={project} settings={settings} busy={!!running} streaming={running?.chat && running.chat === chat?.id ? streaming : undefined}
             attachments={attachments} setAttachments={setAttachments} draft={draft} setDraft={setDraft} send={send} retry={index => branch(index)} branch={branch}
@@ -268,9 +259,11 @@ export default function App() {
           {section === 'Extensions' && <Extensions extensions={data.extensions} change={extensions => update(state => ({ ...state, extensions }))} onError={notify} />}
           {section === 'Settings' && <Settings values={settings} change={changeSettings} area={area} setArea={setArea} />}
         </main>
+        <small className="signature">made by verz</small>
+        </div>
         {context && compact && <button className="panel-shade" aria-label="Dismiss context" onClick={() => setContext(false)} />}
         {context && <aside className="context-panel">
-          <header className="history-header"><h2>Context</h2><button className="icon" title="Close context" aria-label="Close context" onClick={() => setContext(false)}><Icon name="close" /></button></header>
+          <header className="history-header"><h2>Context</h2><LocalTime settings={settings} /><button className="icon" title="Close context" aria-label="Close context" onClick={() => setContext(false)}><Icon name="close" /></button></header>
           <div className="context-group"><strong>Project</strong><button className="context-link" onClick={() => { setSection('Projects'); if (compact) setContext(false) }}>
             <Icon name="folder" />{project?.name || 'Choose project'}<Icon name="chevron" size={14} />
           </button>{project && <small className="path">{project.path}</small>}</div>
@@ -285,10 +278,6 @@ export default function App() {
           {running && <button onClick={stop}>Stop operation</button>}
         </aside>}
       </div>
-      <footer className="statusbar"><span><i className={'status-dot ' + (!online ? 'offline' : '')} />{running ? running.label : !online ? 'Offline' : native ? 'Ready' : 'Browser preview'}</span>
-        <button className="plain" onClick={() => openSettings('Accounts')}>{providerName}</button>
-        <time dateTime={clock.toISOString()}><Icon name="clock" size={13} />{new Intl.DateTimeFormat(undefined, clockOptions).format(clock)}</time>
-      </footer>
     </div>
     {palette && <Palette close={() => setPalette(false)} entries={[
       { label: 'New conversation', shortcut: 'Ctrl N', icon: 'compose', run: newChat }, { label: 'Search conversations', shortcut: section === 'Documents' ? undefined : 'Ctrl F', icon: 'search', run: () => setSearch(true) },
@@ -320,4 +309,15 @@ export default function App() {
     </Dialog>}
     {inspect && <Dialog title="Active instructions" close={() => setInspect(undefined)}><div className="instruction-list">{inspect.map(([name, text]) => <section key={name}><h3>{name}</h3><pre>{text}</pre></section>)}</div></Dialog>}
   </div>
+}
+
+function LocalTime({ settings }: { settings: Preferences }) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 10000)
+    return () => clearInterval(timer)
+  }, [])
+  return <time dateTime={now.toISOString()}>{now.toLocaleString(undefined, {
+    timeStyle: 'short', hour12: settings.hour12, dateStyle: settings.date ? 'short' : undefined,
+  })}</time>
 }

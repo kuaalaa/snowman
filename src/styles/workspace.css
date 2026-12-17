@@ -30,7 +30,7 @@
 .recent-item:hover .recent-action, .recent-item:focus-within .recent-action { opacity: 1; }
 .resize { position: absolute; right: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 4; touch-action: none; }
 .workspace { min-width: 0; flex: 1; display: flex; flex-direction: column; position: relative; isolation: isolate; overflow: hidden; }
-.topbar, .statusbar { position: relative; display: flex; align-items: center; flex: none; }
+.topbar { position: relative; display: flex; align-items: center; flex: none; }
 .topbar { z-index: 5; height: 58px; gap: 16px; padding-right: 16px; }
 .brand-group, .brand-home, .top-actions, .workspace-name, .command-key { display: flex; align-items: center; gap: 8px; }
 .brand-group { height: 100%; justify-content: space-between; padding: 0 12px 0 16px; flex: none; }
@@ -46,12 +46,9 @@
   display: flex; align-items: center; gap: 5px; white-space: nowrap; margin-left: 4px; padding-inline: 9px;
   background: transparent; color: var(--ink); font-size: .85em; font-weight: 620;
 }
-.statusbar {
-  height: 30px; justify-content: space-between; gap: 12px; padding-inline: 20px;
-  color: var(--muted); font-size: 11px; border-top: 1px solid var(--line); background: var(--rail);
-}
-.statusbar > span, .statusbar time, .statusbar button { display: flex; align-items: center; gap: 7px; }
-.statusbar button { margin-left: auto; min-height: 23px; padding: 0 5px; }
+.workspace-center { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.signature { text-align: center; color: var(--subtle); font-size: 11px; letter-spacing: .015em; padding: 4px 0 12px; }
+.context-panel time { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .body-grid { flex: 1; display: flex; min-height: 0; position: relative; }
 .context-panel { border-left: 1px solid var(--line); background: var(--canvas); }
 .context-link, .activity-state { display: flex; align-items: center; gap: 8px; }

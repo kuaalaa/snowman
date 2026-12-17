@@ -25,3 +25,6 @@ user-data/
 snowman-linux-*.tar.zst
 *.pkg.tar.zst
 pkg/
+
+# Generated Tauri schemas
+/src-tauri/gen/schemas/

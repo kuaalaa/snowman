@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { Ambient } from './components/Ambient'
 import { Dialog, Palette } from './components/Dialog'
 import { Icon, Logo } from './components/Icon'
-import { Drift } from './components/Drift'
+import { flushSync } from 'react-dom'
+import { Skeleton } from './components/Winter'
+import { ProjectFiles } from './components/ProjectFiles'
 import { Sidebar } from './components/Sidebar'
 import { Chat, mergeAttachments } from './features/Chat'
 import { Extensions } from './features/Extensions'
@@ -16,7 +18,16 @@ import { useWorkspace } from './lib/useWorkspace'
 
 export default function App() {
   const { data, update, ready, loadError, saveError, flush } = useWorkspace()
-  const [section, setSection] = useState<Section>('Chat')
+  const [section, changeSection] = useState<Section>('Chat')
+  const transition = useRef<ViewTransition | null>(null)
+  function setSection(next: Section) {
+    transition.current?.skipTransition()
+    if (next === section || !document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      changeSection(next)
+      return
+    }
+    transition.current = document.startViewTransition(() => flushSync(() => changeSection(next)))
+  }
   const [area, setArea] = useState('General')
   const [sidebar, setSidebar] = useState(true)
   const [context, setContext] = useState(() => window.innerWidth >= 1160)
@@ -37,7 +48,7 @@ export default function App() {
   const [running, setRunning] = useState<{ id: string; chat?: string; label: string }>()
   const [streaming, setStreaming] = useState('')
   const [taskOutput, setTaskOutput] = useState('')
-  const [projectFiles, setProjectFiles] = useState<string[]>()
+  const [undo, setUndo] = useState<() => void>()
   const [clock, setClock] = useState(new Date())
   const [online, setOnline] = useState(navigator.onLine)
   const operation = useRef<string | null>(null)
@@ -48,10 +59,11 @@ export default function App() {
   const selectedProject = data.projects.find(item => item.id === data.activeProject)
   const managed = data.chats.find(item => item.id === options)
   const settings = data.settings
-  const notify = useCallback((error: unknown) => {
+  const notify = useCallback((error: unknown, reverse?: () => void) => {
+    setUndo(() => reverse)
     setNotice(errorText(error))
     clearTimeout(noticeTimer.current)
-    noticeTimer.current = setTimeout(() => setNotice(''), 9000)
+    noticeTimer.current = setTimeout(() => { setNotice(''); setUndo(undefined) }, 9000)
   }, [])
   useEffect(() => {
     const timer = setInterval(() => setClock(new Date()), 1000)
@@ -80,7 +92,7 @@ export default function App() {
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
   })
-  useEffect(() => { setProjectFiles(undefined) }, [project?.id])
+
 
   async function importProject(create: boolean) {
     try {
@@ -191,22 +203,25 @@ export default function App() {
   const clockOptions: Intl.DateTimeFormatOptions = { timeStyle: 'short', hour12: settings.hour12, ...(settings.date ? { dateStyle: 'medium' } : {}) }
   const style = { '--accent': settings.accent, '--base-size': settings.size + 'px', '--mono': settings.mono === 'system' ? 'ui-monospace, monospace' : '"' + settings.mono + '", monospace' } as CSSProperties
   const searchMatches = data.chats.filter(item => [item.title, ...item.messages.map(message => message.content)].some(text => text.toLowerCase().includes(query.toLowerCase())))
-  if (!ready) return <main className="startup" role="status"><Logo size={54} /><strong>snowman</strong><span>{loadError || 'Opening workspace…'}</span></main>
+  if (!ready) return <main className="startup" role="status"><Logo size={54} /><strong>snowman</strong>{loadError ? <span>{loadError}</span> : <Skeleton label="Opening workspace" />}</main>
   return <div className="shell" data-theme={settings.theme} data-density={settings.density} style={style}>
     <div className="workspace">
-      {section === 'Chat' && !chat?.messages.length && <Drift />}
       <Ambient settings={settings} />
       <header className="topbar">
-        <button className="brand-home" title="snowman home" aria-label="snowman home" onClick={() => setSection('Chat')}>
-          <Logo size={28} /><span>snowman</span>
-        </button>
-
-        <div className="top-actions">
-          <button className="icon" title="Conversation history" aria-label="Toggle conversation history"
+        <div className="brand-group" style={{ width: sidebar ? settings.sidebar : undefined }}>
+          <button className="brand-home" title="snowman home" aria-label="snowman home" onClick={() => setSection('Chat')}>
+            <Logo size={25} />snowman
+          </button>
+          <button className="icon" title="Toggle sidebar" aria-label="Toggle conversation history"
             aria-controls={sidebar ? 'conversation-history' : undefined} aria-pressed={sidebar} onClick={() => setSidebar(open => !open)}>
             <Icon name="panel" />
           </button>
-          <button className="icon" title="Commands (Ctrl+K)" aria-label="Command palette" onClick={() => setPalette(true)}><Icon name="search" /></button>
+        </div>
+        <button className="workspace-name" onClick={() => setSection('Projects')} title="Open projects">
+          <Icon name="folder" size={16} /><span>{project?.name || 'Local workspace'}</span><Icon name="down" size={13} />
+        </button>
+        <div className="top-actions">
+          <button className="command-key" title="Commands (Ctrl+K)" aria-label="Command palette" onClick={() => setPalette(true)}><Icon name="search" size={15} />Commands<kbd>Ctrl K</kbd></button>
           <button className="icon" title="Toggle context panel" aria-label="Toggle context panel" aria-pressed={context} onClick={() => setContext(!context)}><Icon name="context" /></button>
           <button className="icon" title="Switch light and dark" aria-label="Switch light and dark" onClick={() => {
             const dark = settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
@@ -215,7 +230,7 @@ export default function App() {
           {!sidebar && <button className="top-new" title="New chat (Ctrl+N)" aria-label="New chat" onClick={newChat}><Icon name="plus" /><span>New chat</span></button>}
         </div>
       </header>
-      {(saveError || notice) && <div className="toast" role="status">{saveError || notice}<button className="icon" title="Dismiss" aria-label="Dismiss message" onClick={() => setNotice('')}><Icon name="close" size={14} /></button></div>}
+      {(saveError || notice) && <div className="toast" role="status">{saveError || notice}{!saveError && undo && <button className="plain undo" onClick={() => { undo(); setUndo(undefined); setNotice('') }}>Undo</button>}<button className="icon" title="Dismiss" aria-label="Dismiss message" onClick={() => setNotice('')}><Icon name="close" size={14} /></button></div>}
       <div className="body-grid">
         {sidebar && <Sidebar navigate={setSection} newChat={newChat} width={settings.sidebar} resize={sidebar => changeSettings({ sidebar: Math.min(360, Math.max(190, sidebar)) })}
           section={section} chats={data.chats} projects={data.projects} active={chat?.id}
@@ -247,23 +262,20 @@ export default function App() {
           <div className="context-group"><strong>Activity</strong><p className="activity-state"><Icon name="pulse" />{running?.label || 'Idle'}</p>{project?.activity?.slice(0, 4).map((item, i) => <small key={i}>{item}</small>)}</div>
           <div className="context-group"><strong>Instructions</strong><button className="context-link" onClick={inspectInstructions}><Icon name="prompt" />Inspect instructions<Icon name="diagonal" size={14} /></button></div>
           {!!attachments.length && <div className="context-group"><strong>Attached files</strong>{attachments.map(file => <small key={file.path} className="path">{file.path}</small>)}</div>}
-          {project && <div className="context-group"><strong>Project files</strong>
-            <button onClick={() => void flush().then(() => invoke('list_files', { projectId: project.id, query: '' })).then(setProjectFiles).catch(notify)}>Browse and attach</button>
-            {projectFiles && <div className="context-files">{projectFiles.map(file => <button key={file} title={file} onClick={() => void attachToProject(project, file)}>{file}</button>)}</div>}
-          </div>}
+          {project && <ProjectFiles key={project.id} id={project.id} flush={flush} attach={file => void attachToProject(project, file)} />}
           {project && settings.allowTasks && <div className="context-group"><strong>Project tasks</strong><div className="actions">{[['git-status', 'Git status'], ['cargo-check', 'Cargo check'], ['cargo-test', 'Cargo test']].map(([value, label]) => <button key={value} disabled={!!running} onClick={() => void runTask(value)}>{label}</button>)}</div>
             {!!taskOutput && <pre className="task-output">{taskOutput}</pre>}
           </div>}
           {running && <button onClick={stop}>Stop operation</button>}
         </aside>}
       </div>
-      <footer className="statusbar"><span><i className={'status-dot ' + (!online ? 'offline' : '')} />{running ? running.label : !online ? 'Offline' : native ? 'Local workspace' : 'Browser preview'}</span>
+      <footer className="statusbar"><span><i className={'status-dot ' + (!online ? 'offline' : '')} />{running ? running.label : !online ? 'Offline' : native ? 'Ready' : 'Browser preview'}</span>
         <button className="plain" onClick={() => openSettings('Accounts')}>OpenCode</button>
         <time dateTime={clock.toISOString()}><Icon name="clock" size={13} />{new Intl.DateTimeFormat(undefined, clockOptions).format(clock)}</time>
       </footer>
     </div>
     {palette && <Palette close={() => setPalette(false)} entries={[
-      { label: 'New conversation', icon: 'plus', run: newChat }, { label: 'Search conversations', icon: 'search', run: () => setSearch(true) },
+      { label: 'New conversation', shortcut: 'Ctrl N', icon: 'compose', run: newChat }, { label: 'Search conversations', shortcut: section === 'Documents' ? undefined : 'Ctrl F', icon: 'search', run: () => setSearch(true) },
       ...(['Projects', 'Documents', 'System prompts', 'Skills', 'Extensions', 'Settings'] as Section[]).map(label => ({ label: 'Open ' + label.toLowerCase(), icon: 'chevron', run: () => setSection(label) })),
       ...(['system', 'light', 'dark'] as const).map(theme => ({ label: 'Theme: ' + theme, icon: 'settings', run: () => changeSettings({ theme }) })),
       ...data.projects.map(item => ({ label: 'Switch to ' + item.name, icon: 'folder', run: () => { update(state => ({ ...state, activeProject: item.id, activeChat: undefined })); setDraft(''); setAttachments([]); setSection('Chat') } })),
@@ -282,7 +294,10 @@ export default function App() {
       <div className="form-pane"><label>Title<input value={managed.title} onChange={event => patchChat(managed.id, { title: event.target.value })} /></label>
         <label>Conversation instructions<textarea rows={4} value={managed.instructions || ''} onChange={event => patchChat(managed.id, { instructions: event.target.value })} /></label>
         <div className="actions"><button onClick={() => patchChat(managed.id, { pinned: !managed.pinned })}>{managed.pinned ? 'Unpin' : 'Pin'}</button>
-          <button onClick={() => { patchChat(managed.id, { archived: !managed.archived }); setOptions(undefined) }}>{managed.archived ? 'Restore' : 'Archive'}</button>
+          <button onClick={() => { patchChat(managed.id, { archived: !managed.archived })
+            setOptions(undefined)
+            notify(managed.archived ? 'Conversation restored' : 'Conversation archived',
+              () => patchChat(managed.id, { archived: !!managed.archived })) }}>{managed.archived ? 'Restore' : 'Archive'}</button>
           <button disabled={running?.chat === managed.id} onClick={() => { if (window.confirm('Delete this conversation?')) { update(state => ({ ...state, chats: state.chats.filter(item => item.id !== managed.id), activeChat: state.activeChat === managed.id ? undefined : state.activeChat })); setOptions(undefined) } }}>Delete</button>
         </div>
       </div>

@@ -14,7 +14,7 @@
 body { margin: 0; overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, input, textarea, select { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; }
-button { cursor: pointer; min-height: 32px; padding: 5px 11px; transition: background 110ms, border-color 110ms; }
+button { cursor: pointer; min-height: 32px; padding: 5px 11px; }
 button:hover:not(:disabled) { background: var(--hover); }
 button:disabled { opacity: .48; cursor: default; }
 input, select, textarea { padding: 7px 9px; min-width: 0; }
@@ -30,12 +30,12 @@ img { max-width: 100%; }
 svg { flex-shrink: 0; }
 .shell {
   color-scheme: light;
-  --canvas: light-dark(#f6f6f6, #0c0c0c);
+  --canvas: light-dark(#fff, #111);
   --surface: light-dark(#fff, #191919);
   --raised: light-dark(#fff, #202020);
-  --glass: light-dark(#ffffff96, #1b1b1bb8);
+  --rail: light-dark(#f6f6f6, #191919);
   --line: light-dark(#0000001c, #ffffff20);
-  --highlight: light-dark(#fff, #ffffff17);
+  --invert: 0;
   --ink: light-dark(#121212, #f4f4f4);
   --muted: light-dark(#535353, #b6b6b6);
   --subtle: light-dark(#656565, #a2a2a2);
@@ -46,13 +46,14 @@ svg { flex-shrink: 0; }
   --snow: var(--muted);
   --delta-add: var(--ink); --delta-remove: var(--muted);
   display: flex; height: 100vh; height: 100dvh;
-  background: radial-gradient(ellipse at 50% 48%, var(--hover), transparent 68%), var(--canvas);
+  background: var(--canvas);
   color: var(--ink); font-size: var(--base-size);
 }
-.shell[data-theme=dark] { color-scheme: dark; }
+.shell[data-theme=dark] { --invert: 1; color-scheme: dark; }
 .shell[data-theme=system] { color-scheme: light dark; }
 @media (prefers-color-scheme: dark) {
-  :root { background: #0c0c0c; color: #f4f4f4; }
+  .shell[data-theme=system] { --invert: 1; }
+  :root { --invert: 1; background: #111; color: #f4f4f4; }
 }
 .muted { color: var(--muted); }
 .plain, .icon { padding: 0; border: 0; background: transparent; }
@@ -73,3 +74,24 @@ svg { flex-shrink: 0; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .ambient { display: none; }
 }
+
+.logo { filter: invert(var(--invert, 0)); }
+h1 { text-wrap: balance; }
+button, select, input, textarea, .dialog, .composer, .toast { corner-shape: squircle; }
+button:active:not(:disabled) { transform: translateY(1px); }
+.skeleton { width: min(100%, 360px); display: grid; gap: 9px; padding-block: 8px; }
+.startup .skeleton { width: 154px; }
+.skeleton i { height: 9px; border-radius: 5px; background: currentColor; opacity: .13; }
+.skeleton i:nth-child(2) { width: 85%; animation-delay: 100ms; }
+.skeleton i:last-child { width: 54%; animation-delay: 200ms; }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton i { animation: breathe 1s ease-in-out infinite alternate; }
+  .main-content { view-transition-name: workspace; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 145ms; }
+  ::view-transition-new(workspace) { animation: enter 145ms ease-out; }
+  .dialog[open], .toast { animation: enter 135ms ease-out; }
+}
+@keyframes breathe { to { opacity: .24; } }
+@keyframes enter { from { transform: translateY(5px); } }
+.command-help { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding: 12px 0 0; margin-top: 12px; color: var(--muted); font-size: 12px; }
+.command-help kbd:not(:first-child) { margin-left: 10px; }

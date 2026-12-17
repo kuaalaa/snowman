@@ -10,7 +10,7 @@ export function Dialog({ title, children, close }: { title: string; children: Re
   </dialog>
 }
 
-export function Palette({ entries, close }: { entries: { label: string; icon: string; run: () => void }[]; close: () => void }) {
+export function Palette({ entries, close }: { entries: { label: string; shortcut?: string; icon: string; run: () => void }[]; close: () => void }) {
   const [query, setQuery] = useState('')
   const [current, setCurrent] = useState(0)
   const matches = entries.filter(entry => entry.label.toLowerCase().includes(query.toLowerCase()))
@@ -31,8 +31,9 @@ export function Palette({ entries, close }: { entries: { label: string; icon: st
         if (event.key === 'Enter') run(current)
       }} />
     <div className="palette-list">
-      {matches.map((entry, index) => <button id={'command-' + index} className={'nav ' + (index === current ? 'selected' : '')} key={entry.label} onClick={() => run(index)}><Icon name={entry.icon} />{entry.label}</button>)}
+      {matches.map((entry, index) => <button id={'command-' + index} className={'nav ' + (index === current ? 'selected' : '')} key={index} onPointerMove={() => setCurrent(index)} onClick={() => run(index)}><Icon name={entry.icon} />{entry.label}{entry.shortcut && <kbd>{entry.shortcut}</kbd>}</button>)}
       {!matches.length && <p className="muted">No matching commands.</p>}
     </div>
+    <footer className="command-help"><kbd>↑ ↓</kbd> Navigate <kbd>Enter</kbd> Run <kbd>Esc</kbd> Close</footer>
   </Dialog>
 }

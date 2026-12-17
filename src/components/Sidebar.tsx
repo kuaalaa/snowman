@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import type { Chat, Project, Section } from '../lib/model'
 
 const destinations: [Section, string][] = [
-  ['Chat', 'chat'], ['Projects', 'folder'], ['Documents', 'file'],
+  ['Projects', 'folder'], ['Documents', 'file'],
   ['System prompts', 'prompt'], ['Skills', 'skill'], ['Extensions', 'extension'],
 ]
 
@@ -17,7 +17,7 @@ export function Sidebar({ section, chats, projects, active, search, select, mana
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated - a.updated)
   const groups = [...new Set(visible.map(chat => chat.project))]
   return <aside className="sidebar" id="conversation-history" style={{ width }} aria-label="Conversation history">
-    <button className="create-chat" onClick={newChat}><Icon name="plus" />New chat<kbd>Ctrl N</kbd></button>
+    <button className="nav create-chat" aria-current={section === 'Chat' && !active ? 'page' : undefined} onClick={newChat}><Icon name="compose" />New chat<kbd>Ctrl N</kbd></button>
     <nav className="destinations" aria-label="Workspace navigation">
       {destinations.map(([title, icon]) => <button className="nav" key={title}
         aria-current={section === title ? 'page' : undefined} onClick={() => navigate(title)}>

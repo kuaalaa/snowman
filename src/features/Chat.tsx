@@ -1,3 +1,4 @@
+import { Winter, Skeleton } from '../components/Winter'
 import { useEffect, useRef, useState } from 'react'
 import { Icon, Logo } from '../components/Icon'
 import { Copy, Markdown } from '../components/Markdown'
@@ -55,7 +56,7 @@ export function Chat(props: Props) {
       if (box) follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 100
     }}>
       {empty ? <div className="session-heading">
-        <div className="sculpture" aria-hidden="true"><i /><i /></div>
+        <Winter />
         <h1>What will we build?</h1>
         {project && <span><Icon name="folder" size={14} />{project.name}</span>}
       </div> : <div className="messages">
@@ -73,7 +74,7 @@ export function Chat(props: Props) {
               <button className="icon" title="Retry on a new branch" aria-label="Retry on a new branch" disabled={busy} onClick={() => retry(i)}><Icon name="reset" /></button></>}
           </div>
         </article>)}
-        {streaming !== undefined && <article className="message assistant"><div className="message-head"><Logo size={21} /> snowman</div>{streaming ? <Markdown text={streaming} live /> : <p className="muted">Thinking…</p>}</article>}
+        {streaming !== undefined && <article className="message assistant"><div className="message-head"><Logo size={21} /> snowman</div>{streaming ? <Markdown text={streaming} live /> : <Skeleton label="Thinking" />}</article>}
         <div ref={tail} />
       </div>}
     </div>
@@ -94,11 +95,11 @@ export function Chat(props: Props) {
           <button className="icon" type="button" title="Attach text files" aria-label="Attach text files" disabled={!native || busy} onClick={() => void attach()}><Icon name="clip" /></button>
           <button className={'icon ' + (voice.status === 'recording' ? 'recording' : '')} type="button" aria-label={voice.status === 'recording' ? 'Stop dictation' : 'Start dictation'} title={settings.voice === 'off' ? 'Enable dictation in Voice settings' : 'Toggle dictation'} disabled={settings.voice === 'off'} onClick={() => void voice.toggle()}><Icon name="mic" /></button>
           <span className="composer-divider" />
-          <button className="model-button" type="button" onClick={props.accounts}><span className="status-dot" />{settings.model === 'deepseek-v4.1-flash' ? 'DeepSeek V4.1 Flash' : settings.model || 'Select model'}<Icon name="down" size={12} /></button>
+          <button className="model-button" type="button" onClick={props.accounts}><Icon name="layers" size={15} />{settings.model === 'deepseek-v4.1-flash' ? 'DeepSeek V4.1 Flash' : settings.model || 'Select model'}<Icon name="down" size={12} /></button>
           {busy ? <button className="send" type="button" aria-label="Stop" title="Stop" onClick={stop}><Icon name="stop" /></button> : <button className="send" type="submit" aria-label="Send message" title="Send message" disabled={!native || !draft.trim()}><Icon name="up" /></button>}
         </div>
       </form>
-      {empty && <div className="suggestions">{examples.map(example => <button key={example.label} type="button" onClick={() => { setDraft(example.draft); textarea.current?.focus() }}><span>{example.label}</span><Icon name="diagonal" size={13} /></button>)}</div>}
+      {empty && <div className="suggestions">{examples.map((example, index) => <button key={example.label} type="button" onClick={() => { setDraft(example.draft); textarea.current?.focus() }}><Icon name={['branch', 'debug', 'review'][index]} size={16} /><span>{example.label}</span><Icon name="diagonal" size={13} /></button>)}</div>}
     </div>
   </div>
 }

@@ -1,14 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <radialGradient id="silver" cx=".34" cy=".21" r=".85">
-      <stop stop-color="#fff"/><stop offset=".44" stop-color="#e3e3e3"/>
-      <stop offset=".78" stop-color="#797979"/><stop offset=".91" stop-color="#424242"/>
-      <stop offset="1" stop-color="#bcbcbc"/>
-    </radialGradient>
-  </defs>
-  <rect width="64" height="64" rx="16" fill="#101010"/>
-  <circle cx="32" cy="20" r="11" fill="url(#silver)"/>
-  <path fill="url(#silver)" d="M16 44a16 16 0 0 1 32 0c0 7-7 11-16 11s-16-4-16-11"/>
-  <path d="M19 33l26-5" stroke="#101010" stroke-width="4" stroke-linecap="round"/>
-  <path d="M19 32l26-5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  <g fill="#111">
+    <path d="M12 51c0-10 9-18 20-18s20 8 20 18c0 8-8 10-20 10s-20-2-20-10Z"/>
+    <circle cx="32" cy="23" r="14"/>
+    <path d="M18 17C18 8 23 4 31 4c6 0 13 5 14 10Z"/>
+    <circle cx="25" cy="5" r="4"/>
+  </g>
+  <g fill="white">
+    <circle cx="31" cy="23" r="2.2"/><circle cx="40" cy="22" r="2.2"/>
+    <path d="m15 31 34 3-1 5-20-2-5 13-5-2 5-12-8-1Z"/>
+    <path d="m16 16 30-4 .5 2.5-30 4Z"/>
+  </g>
 </svg>

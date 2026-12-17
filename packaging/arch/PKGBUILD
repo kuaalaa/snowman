@@ -18,5 +18,5 @@ package() {
   cd "$startdir"
   install -Dm755 src-tauri/target/release/snowman "$pkgdir/usr/bin/snowman"
   install -Dm644 packaging/arch/snowman.desktop "$pkgdir/usr/share/applications/snowman.desktop"
-  install -Dm644 public/snowman.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/snowman.svg"
+  install -Dm644 src-tauri/icons/launcher.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/snowman.svg"
 }

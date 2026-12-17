@@ -1,32 +1,52 @@
-import { useState } from 'react'
-import { Icon, Logo } from './Icon'
+import { useRef, useState } from 'react'
+import { Icon } from './Icon'
 import type { Chat, Project, Section } from '../lib/model'
 
-const links: { title: Section; icon: string }[] = [
-  { title: 'Projects', icon: 'folder' }, { title: 'Documents', icon: 'file' },
-  { title: 'System prompts', icon: 'prompt' }, { title: 'Skills', icon: 'skill' }, { title: 'Extensions', icon: 'extension' },
+const primary: { title: Section; label: string }[] = [
+  { title: 'Chat', label: 'Chat' },
+  { title: 'Projects', label: 'Projects' },
+  { title: 'Documents', label: 'Docs' },
 ]
-export function NavigationRail({ section, navigate, newChat, historyOpen, toggleHistory }: {
-  section: Section; navigate: (section: Section) => void; newChat: () => void;
-  historyOpen: boolean; toggleHistory: () => void;
+const tools: Section[] = ['System prompts', 'Skills', 'Extensions', 'Settings']
+
+export function WorkspaceNavigation({ section, navigate }: {
+  section: Section; navigate: (section: Section) => void;
 }) {
-  return <nav className="rail" aria-label="Workspace navigation">
-    <button className="rail-home" title="snowman home" aria-label="snowman home" onClick={() => navigate('Chat')}><Logo size={34} /></button>
-    <button className="rail-new" title="New chat (Ctrl+N)" aria-label="New chat" onClick={newChat}><Icon name="plus" size={21} /></button>
-    <div className="rail-links">
-      {[{ title: 'Chat' as const, icon: 'chat' }, ...links].map(link => (
-        <button key={link.title} className="rail-button" title={link.title} aria-label={link.title}
-          aria-current={section === link.title ? 'page' : undefined} onClick={() => navigate(link.title)}>
-          <Icon name={link.icon} size={19} />
-        </button>
-      ))}
-    </div>
-    <div className="rail-footer">
-      <button className="rail-button" title="Toggle conversation history" aria-label="Toggle conversation history"
-        aria-controls={historyOpen ? 'conversation-history' : undefined} aria-pressed={historyOpen} onClick={toggleHistory}><Icon name="panel" size={19} /></button>
-      <button className="rail-button" title="Settings" aria-label="Settings" aria-current={section === 'Settings' ? 'page' : undefined}
-        onClick={() => navigate('Settings')}><Icon name="settings" size={19} /></button>
-    </div>
+  const menu = useRef<HTMLDetailsElement>(null)
+  const summary = useRef<HTMLElement>(null)
+  function choose(section: Section) {
+    if (menu.current) menu.current.open = false
+    summary.current?.focus()
+    navigate(section)
+  }
+
+  return <nav className="workspace-nav" aria-label="Workspace navigation">
+    {primary.map(({ title, label }) => (
+      <button className="workspace-tab" key={title} aria-label={title}
+        aria-current={section === title ? 'page' : undefined} onClick={() => navigate(title)}>
+        {label}
+      </button>
+    ))}
+    <details className="workspace-tools" ref={menu}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && event.currentTarget.open) {
+          event.currentTarget.open = false
+          summary.current?.focus()
+        }
+      }}>
+      <summary ref={summary} className={'workspace-tab' + (tools.includes(section) ? ' current' : '')}>
+        Tools<Icon name="down" size={13} />
+      </summary>
+      <div className="tools-menu">
+        {tools.map(title => (
+          <button key={title} className="nav" aria-current={section === title ? 'page' : undefined}
+            onClick={() => choose(title)}>{title}</button>
+        ))}
+      </div>
+    </details>
   </nav>
 }
 

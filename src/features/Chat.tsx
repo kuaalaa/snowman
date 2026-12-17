@@ -6,9 +6,9 @@ import { invoke, native } from '../lib/native'
 import { useDictation } from './useDictation'
 
 const examples = [
-  { icon: 'folder', label: 'Understand a codebase', draft: 'Help me understand the structure of this codebase and where to start.' },
-  { icon: 'prompt', label: 'Debug an issue', draft: 'Help me debug this issue. I’ll provide the relevant code and error output.' },
-  { icon: 'edit', label: 'Review a change', draft: 'Review the attached changes for correctness, regressions and missing tests.' },
+  { label: 'Understand a codebase', draft: 'Help me understand the structure of this codebase and where to start.' },
+  { label: 'Debug an issue', draft: 'Help me debug this issue. I’ll provide the relevant code and error output.' },
+  { label: 'Review a change', draft: 'Review the attached changes for correctness, regressions and missing tests.' },
 ]
 type Props = {
   chat?: Conversation; project?: Project; settings: Settings; busy: boolean; streaming?: string;
@@ -54,13 +54,14 @@ export function Chat(props: Props) {
       const box = history.current
       if (box) follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 100
     }}>
-      {empty ? <div className="welcome">
-        <div className="welcome-copy">
-          <h1>Start a coding session.</h1>
-          <p>Ask a question, attach a file, or pick a task below.</p>
-        </div>
-        <div className="welcome-mark" aria-hidden="true"><Logo size={68} /></div>
+      {empty ? <div className="session-heading">
+        <h1>New chat</h1>
+        {project && <span><Icon name="folder" size={14} />{project.name}</span>}
       </div> : <div className="messages">
+        <div className="thread-heading">
+          <h1>{chat?.title || 'Chat'}</h1>
+          {project && <span><Icon name="folder" size={14} />{project.name}</span>}
+        </div>
         {chat?.messages.map((message, i) => <article className={'message ' + message.role} key={message.id}>
           <div className="message-head">{message.role === 'assistant' ? <><Logo size={21} /> snowman</> : 'You'}</div>
           {editing === i ? <><textarea value={edit} aria-label="Edit message" onChange={event => setEdit(event.target.value)} /><div className="actions"><button disabled={!edit.trim() || busy} onClick={() => { branch(i, edit); setEditing(null) }}>Fork and send</button><button onClick={() => setEditing(null)}>Cancel</button></div></> : <Markdown text={message.content} />}
@@ -96,7 +97,7 @@ export function Chat(props: Props) {
           {busy ? <button className="send" type="button" aria-label="Stop" title="Stop" onClick={stop}><Icon name="stop" /></button> : <button className="send" type="submit" aria-label="Send message" title="Send message" disabled={!native || !draft.trim()}><Icon name="up" /></button>}
         </div>
       </form>
-      {empty && <div className="suggestions">{examples.map(example => <button key={example.label} type="button" onClick={() => { setDraft(example.draft); textarea.current?.focus() }}><Icon name={example.icon} size={17} /><span>{example.label}</span><Icon name="chevron" size={13} /></button>)}</div>}
+      {empty && <div className="suggestions">{examples.map(example => <button key={example.label} type="button" onClick={() => { setDraft(example.draft); textarea.current?.focus() }}><span>{example.label}</span><Icon name="diagonal" size={13} /></button>)}</div>}
     </div>
   </div>
 }

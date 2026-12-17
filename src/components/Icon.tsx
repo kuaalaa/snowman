@@ -17,6 +17,7 @@ const paths: Record<string, React.ReactNode> = {
   reset: <path d="M5 10a7 7 0 1 1 2 8M5 5v5h5"/>,
   edit: <path d="m4 15 11-11 4 4L8 19H4zM13 6l4 4"/>,
   check: <path d="m5 12 4 4 10-10"/>,
+  diagonal: <path d="M6 18 18 6M9 6h9v9" />,
   clock: <><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></>,
   branch: <><circle cx="7" cy="5" r="2"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="6" r="2"/><path d="M7 7v10m0-3a10 10 0 0 0 10-6"/></>,
   pin: <path d="m14 3 7 7-5 1-2 5-2 1-5-5 1-2 5-2zM9 15l-5 5"/>,

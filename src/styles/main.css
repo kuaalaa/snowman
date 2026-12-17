@@ -6,8 +6,8 @@
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   color-scheme: light dark;
-  background: #f3f5f9;
-  color: #161e2e;
+  background: #f6f4ec;
+  color: #20251e;
 }
 * { box-sizing: border-box; }
 body { margin: 0; overflow: hidden; }
@@ -28,33 +28,33 @@ pre { max-width: 100%; overflow: auto; }
 img { max-width: 100%; }
 svg { flex-shrink: 0; }
 .shell {
-  --canvas: #f5f7fa; --side: #eef1f6; --surface: #fafbfe; --raised: #ffffff;
-  --line: #dce2eb; --ink: #162031; --muted: #4c5a70; --subtle: #56667d;
-  --hover: #e7edf5; --selected: #e1e9f7; --inverse: #ffffff; --button: #243754;
-  --focus: color-mix(in srgb, var(--accent) 68%, #243a68); --snow: #7591ab;
-  --rail: #e9eef6; --rail-active: #dce6f7; --mark-grid: #a9bad44d;
-  --delta-add: #246446; --delta-remove: #a64044;
+  --canvas: #f5f3ea; --side: #efece2; --surface: #fbf9f1; --raised: #fdfbf5;
+  --line: #d8d4c8; --ink: #20251e; --muted: #565c51; --subtle: #62695b;
+  --hover: #eeece1; --selected: #e6eade; --inverse: #fdfbf4; --button: #2a4533;
+  --focus: color-mix(in srgb, var(--accent) 58%, #31543b);
+  --cranberry: #a14e44; --snow: #78917a;
+  --delta-add: #286448; --delta-remove: #a7443d;
   display: flex; height: 100vh; height: 100dvh; background: var(--canvas);
   color: var(--ink); font-size: var(--base-size); color-scheme: light;
 }
 .shell[data-theme=dark] {
-  --canvas: #121722; --side: #151c29; --surface: #192231; --raised: #1b2536;
-  --line: #2b384b; --ink: #edf3fd; --muted: #aebbd0; --subtle: #9caec8;
-  --hover: #233047; --selected: #293955; --inverse: #131d2e; --button: #b9cdf7;
-  --focus: color-mix(in srgb, var(--accent) 58%, #b8d4f6); --snow: #b4cbeb;
-  --rail: #101621; --rail-active: #24334d; --mark-grid: #718cb34d;
-  --delta-add: #99d8ad; --delta-remove: #ffaeae;
+  --canvas: #1b1f19; --side: #20251e; --surface: #232920; --raised: #262d24;
+  --line: #3a4437; --ink: #f4efe3; --muted: #bdc6b4; --subtle: #b0bda8;
+  --hover: #2e382c; --selected: #344233; --inverse: #192019; --button: #cfdfc6;
+  --focus: color-mix(in srgb, var(--accent) 45%, #bbd5b4);
+  --cranberry: #e1877d; --snow: #b8ceb2;
+  --delta-add: #a0d8ac; --delta-remove: #ffaeae;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { background: #121722; color: #edf3fd; }
+  :root { background: #1b1f19; color: #f4efe3; }
   .shell[data-theme=system] {
-    --canvas: #121722; --side: #151c29; --surface: #192231; --raised: #1b2536;
-    --line: #2b384b; --ink: #edf3fd; --muted: #aebbd0; --subtle: #9caec8;
-    --hover: #233047; --selected: #293955; --inverse: #131d2e; --button: #b9cdf7;
-    --focus: color-mix(in srgb, var(--accent) 58%, #b8d4f6); --snow: #b4cbeb;
-    --rail: #101621; --rail-active: #24334d; --mark-grid: #718cb34d;
-    --delta-add: #99d8ad; --delta-remove: #ffaeae;
+    --canvas: #1b1f19; --side: #20251e; --surface: #232920; --raised: #262d24;
+    --line: #3a4437; --ink: #f4efe3; --muted: #bdc6b4; --subtle: #b0bda8;
+    --hover: #2e382c; --selected: #344233; --inverse: #192019; --button: #cfdfc6;
+    --focus: color-mix(in srgb, var(--accent) 45%, #bbd5b4);
+    --cranberry: #e1877d; --snow: #b8ceb2;
+    --delta-add: #a0d8ac; --delta-remove: #ffaeae;
     color-scheme: dark;
   }
 }

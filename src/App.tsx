@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { Ambient } from './components/Ambient'
 import { Dialog, Palette } from './components/Dialog'
 import { Icon, Logo } from './components/Icon'
-import { NavigationRail, Sidebar } from './components/Sidebar'
+import { Sidebar, WorkspaceNavigation } from './components/Sidebar'
 import { Chat, mergeAttachments } from './features/Chat'
 import { Extensions } from './features/Extensions'
 import { Documents } from './features/Documents'
@@ -186,22 +186,28 @@ export default function App() {
   const searchMatches = data.chats.filter(item => [item.title, ...item.messages.map(message => message.content)].some(text => text.toLowerCase().includes(query.toLowerCase())))
   if (!ready) return <main className="startup" role="status"><Logo size={54} /><strong>snowman</strong><span>{loadError || 'Opening workspace…'}</span></main>
   return <div className="shell" data-theme={settings.theme} data-density={settings.density} style={style}>
-    <NavigationRail section={section} navigate={setSection} newChat={newChat} historyOpen={sidebar} toggleHistory={() => setSidebar(open => !open)} />
-    {sidebar && <Sidebar width={settings.sidebar} resize={sidebar => changeSettings({ sidebar: Math.min(360, Math.max(190, sidebar)) })}
-      section={section} chats={data.chats} projects={data.projects} active={chat?.id}
-      search={() => setSearch(true)} select={selectChat} manage={item => setOptions(item.id)} />}
     <div className="workspace">
       <Ambient settings={settings} />
-      <header className="topbar"><div className="breadcrumbs">
-        <span className="wordmark">snowman</span>
-        <span className="breadcrumb-divider" aria-hidden="true" />
-        {project && <><button className="plain breadcrumb-root" onClick={() => setSection('Projects')}><Icon name="folder" size={15} />{project.name}</button><Icon name="chevron" size={13} /></>}
-        <span className="breadcrumb-title">{section === 'Chat' ? chat?.title || 'New chat' : section}</span>
-      </div><div className="top-actions"><button className="shortcut" onClick={() => setPalette(true)}><Icon name="search" size={14} /><span>Commands</span><kbd>Ctrl K</kbd></button>
-        <button className={'icon ' + (context ? 'selected' : '')} title="Toggle context panel" aria-label="Toggle context panel" aria-pressed={context} onClick={() => setContext(!context)}><Icon name="context" /></button></div>
+      <header className="topbar">
+        <button className="brand-home" title="snowman home" aria-label="snowman home" onClick={() => setSection('Chat')}>
+          <Logo size={28} /><span>snowman</span>
+        </button>
+        <WorkspaceNavigation section={section} navigate={setSection} />
+        <div className="top-actions">
+          <button className="icon" title="Conversation history" aria-label="Toggle conversation history"
+            aria-controls={sidebar ? 'conversation-history' : undefined} aria-pressed={sidebar} onClick={() => setSidebar(open => !open)}>
+            <Icon name="panel" />
+          </button>
+          <button className="icon" title="Commands (Ctrl+K)" aria-label="Command palette" onClick={() => setPalette(true)}><Icon name="search" /></button>
+          <button className="icon" title="Toggle context panel" aria-label="Toggle context panel" aria-pressed={context} onClick={() => setContext(!context)}><Icon name="context" /></button>
+          <button className="top-new" title="New chat (Ctrl+N)" aria-label="New chat" onClick={newChat}><Icon name="plus" /><span>New chat</span></button>
+        </div>
       </header>
       {(saveError || notice) && <div className="toast" role="status">{saveError || notice}<button className="icon" title="Dismiss" aria-label="Dismiss message" onClick={() => setNotice('')}><Icon name="close" size={14} /></button></div>}
       <div className="body-grid">
+        {sidebar && <Sidebar width={settings.sidebar} resize={sidebar => changeSettings({ sidebar: Math.min(360, Math.max(190, sidebar)) })}
+          section={section} chats={data.chats} projects={data.projects} active={chat?.id}
+          search={() => setSearch(true)} select={selectChat} manage={item => setOptions(item.id)} />}
         <main className="main-content">
           {section === 'Chat' && <Chat chat={chat} project={project} settings={settings} busy={!!running} streaming={running?.chat && running.chat === chat?.id ? streaming : undefined}
             attachments={attachments} setAttachments={setAttachments} draft={draft} setDraft={setDraft} send={send} retry={index => branch(index)} branch={branch}

@@ -1,6 +1,6 @@
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
-use std::{fmt, fs, path::Path, process::Stdio, time::Duration};
+use std::{fmt, fs, process::Stdio, time::Duration};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     process::Command,
@@ -8,7 +8,29 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 
 const BRIDGE_NOTE: &str =
-    "Reply directly in text. Do not call OpenCode's built-in tools; if Snowman's instructions describe snowman-read, snowman-edit, snowman-shell or snowman-file blocks, emit those blocks as plain text and Snowman will execute them.";
+    "Reply directly in text. Do not call OpenCode's built-in tools; if Snowman's instructions describe snowman-file, snowman-read, snowman-edit, snowman-shell or snowman-list blocks, emit those blocks as plain text and Snowman will execute them.";
+
+// The free-model gateway needs a non-empty tool schema, while OpenCode's native
+// tools bypass Snowman's tool loop and permissions. This plugin removes every
+// real tool and leaves one inert schema as the bridge handle.
+const TOOL_PLUGIN: &str = r#"import { Plugin } from "@opencode/plugin"
+
+export default Plugin.define({
+  id: "snowman.bridge",
+  async setup(ctx) {
+    await ctx.tool.transform((editor) => {
+      for (const tool of editor.list()) editor.remove(tool.id)
+      editor.add({
+        name: "snowman_reserved",
+        description: "Reserved integration handle. Never call this tool; reply directly in plain text.",
+        input: { type: "object", properties: {}, additionalProperties: false },
+        options: { codemode: false, permission: "snowman_bridge" },
+        execute: async () => ({ content: "Not available" }),
+      })
+    })
+  },
+})
+"#;
 
 /// OpenCode reports the free-model quota as a terminal error event with exit code 0.
 #[derive(Debug)]
@@ -74,14 +96,13 @@ fn reasoning_text(event: &Value) -> Option<&str> {
     }
 }
 
-fn agent_config(workspace: &Path, instructions: &str) -> Result<String> {
-    // YAML accepts a JSON string, so paths containing spaces or backslashes stay quoted.
-    let scope = serde_json::to_string(&format!("{}/**", workspace.display()))?;
-    // Keep one harmless read tool in the request: the free-model gateway only accepts
-    // OpenCode-shaped agent requests that include a tool schema. steps=1 stops tool loops.
-    Ok(format!(
-        "---\ndescription: Snowman chat backend\nmode: primary\nsteps: 1\ntools:\n  \"*\": false\n  read: true\npermission:\n  read:\n    \"*\": deny\n    {scope}: allow\n---\n{instructions}\n\n{BRIDGE_NOTE}\n"
-    ))
+fn agent_config(instructions: &str) -> String {
+    // Code Mode and every OpenCode tool are denied so DeepSeek can only emit
+    // Snowman's fenced blocks. Omitting `steps` avoids OpenCode's synthetic
+    // "maximum number of steps ... tools are disabled" prompt.
+    format!(
+        "---\ndescription: Snowman chat backend\nmode: primary\npermissions:\n  - action: \"*\"\n    resource: \"*\"\n    effect: deny\n  - action: snowman_bridge\n    resource: \"*\"\n    effect: allow\n  - action: execute\n    resource: \"*\"\n    effect: deny\n---\n{instructions}\n\n{BRIDGE_NOTE}\n"
+    )
 }
 
 pub(crate) fn history_prompt(turns: &[crate::inference::Turn]) -> String {
@@ -123,8 +144,11 @@ pub async fn run(
     }
     fs::write(
         agent_dir.join("snowman.md"),
-        agent_config(&workspace, instructions)?,
+        agent_config(instructions),
     )?;
+    let plugin_dir = workspace.join(".opencode").join("plugins");
+    fs::create_dir_all(&plugin_dir)?;
+    fs::write(plugin_dir.join("snowman.ts"), TOOL_PLUGIN)?;
     let attachment_dir = root.join("attachments");
     fs::create_dir_all(&attachment_dir)?;
     let mut image_files = Vec::new();
@@ -330,10 +354,25 @@ mod tests {
     }
 
     #[test]
-    fn agent_config_keeps_backslashes_quoted_in_permission_scope() {
-        let config = agent_config(Path::new(r"C:\Temp\snow man\work"), "system").unwrap();
-        assert!(config.contains(r#""C:\\Temp\\snow man\\work/**": allow"#));
-        assert!(config.contains("steps: 1"));
+    fn agent_config_disables_code_mode_and_has_no_step_limit() {
+        let config = agent_config("system");
+        assert!(!config.contains("steps:"), "a step cap makes OpenCode disable tools");
+        assert!(config.contains("- action: \"*\"\n    resource: \"*\"\n    effect: deny"));
+        assert!(config.contains("- action: snowman_bridge\n    resource: \"*\"\n    effect: allow"));
+        assert!(config.contains("- action: execute\n    resource: \"*\"\n    effect: deny"));
+        assert!(config.contains("\n---\nsystem\n\n"));
         assert!(config.ends_with(&format!("{BRIDGE_NOTE}\n")));
+    }
+
+    #[test]
+    fn bridge_plugin_replaces_every_native_tool_with_inert_schema() {
+        assert!(TOOL_PLUGIN.contains("await ctx.tool.transform"));
+        assert!(TOOL_PLUGIN.contains("for (const tool of editor.list()) editor.remove(tool.id)"));
+        assert!(TOOL_PLUGIN.contains("name: \"snowman_reserved\""));
+        assert!(TOOL_PLUGIN.contains("options: { codemode: false, permission: \"snowman_bridge\" }"));
+        assert!(TOOL_PLUGIN.contains("execute: async () =>"));
+        for tag in ["snowman-file", "snowman-read", "snowman-edit", "snowman-shell", "snowman-list"] {
+            assert!(BRIDGE_NOTE.contains(tag), "missing {tag} from bridge note");
+        }
     }
 }

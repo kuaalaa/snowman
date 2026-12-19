@@ -97,11 +97,12 @@ fn reasoning_text(event: &Value) -> Option<&str> {
 }
 
 fn agent_config(instructions: &str) -> String {
-    // Code Mode and every OpenCode tool are denied so DeepSeek can only emit
-    // Snowman's fenced blocks. Omitting `steps` avoids OpenCode's synthetic
-    // "maximum number of steps ... tools are disabled" prompt.
+    // Native tools are denied so DeepSeek can only emit Snowman's fenced
+    // blocks. `execute` must stay allowed: the free-model gateway returns a
+    // misleading `provider.free-limit` 429 when its schema is absent.
+    // Omitting `steps` avoids OpenCode's synthetic step-cap prompt.
     format!(
-        "---\ndescription: Snowman chat backend\nmode: primary\npermissions:\n  - action: \"*\"\n    resource: \"*\"\n    effect: deny\n  - action: snowman_bridge\n    resource: \"*\"\n    effect: allow\n  - action: execute\n    resource: \"*\"\n    effect: deny\n---\n{instructions}\n\n{BRIDGE_NOTE}\n"
+        "---\ndescription: Snowman chat backend\nmode: primary\npermissions:\n  - action: \"*\"\n    resource: \"*\"\n    effect: deny\n  - action: snowman_bridge\n    resource: \"*\"\n    effect: allow\n  - action: execute\n    resource: \"*\"\n    effect: allow\n---\n{instructions}\n\n{BRIDGE_NOTE}\n"
     )
 }
 
@@ -354,12 +355,13 @@ mod tests {
     }
 
     #[test]
-    fn agent_config_disables_code_mode_and_has_no_step_limit() {
+    fn agent_config_keeps_execute_schema_and_has_no_step_limit() {
         let config = agent_config("system");
         assert!(!config.contains("steps:"), "a step cap makes OpenCode disable tools");
         assert!(config.contains("- action: \"*\"\n    resource: \"*\"\n    effect: deny"));
         assert!(config.contains("- action: snowman_bridge\n    resource: \"*\"\n    effect: allow"));
-        assert!(config.contains("- action: execute\n    resource: \"*\"\n    effect: deny"));
+        assert!(config.contains("- action: execute\n    resource: \"*\"\n    effect: allow"));
+        assert!(!config.contains("- action: execute\n    resource: \"*\"\n    effect: deny"));
         assert!(config.contains("\n---\nsystem\n\n"));
         assert!(config.ends_with(&format!("{BRIDGE_NOTE}\n")));
     }

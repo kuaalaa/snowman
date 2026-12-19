@@ -21,7 +21,7 @@
 .model-search input { flex: 1; background: none; color: var(--ink); outline: none; padding: 6px 2px; border: 0; }
 .model-menu footer { padding: 6px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; justify-content: space-between; min-height: 40px; }
 .model-menu footer button { min-height: 28px; padding: 0 4px; }
-.model-menu p, .model-menu .skeleton { padding: 16px; color: var(--muted); }
+.model-menu p { padding: 16px; color: var(--muted); }
 #models { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 6px; scrollbar-width: thin; }
 #models button {
   display: grid; align-items: center; text-align: left; width: 100%; padding: 10px;

@@ -4,8 +4,11 @@ export const providers = { opencode: 'OpenCode', codex: 'Codex', anthropic: 'Ant
 export type Provider = keyof typeof providers
 export type Model = { id: string; name: string; provider: Provider }
 
+export const OPENCODE_FREE_MODEL = 'deepseek-v4.1-flash-free'
+
 // A local catalog keeps browsing independent of login, network and account entitlements.
 export const models: Model[] = [
+  { provider: 'opencode', id: OPENCODE_FREE_MODEL, name: 'DeepSeek V4.1 Flash Free' },
   { provider: 'opencode', id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
   ...[
     ['gpt-6.3-astra', 'GPT-6.3 Astra'], ['gpt-6.2-astra', 'GPT-6.2 Astra'],
@@ -24,4 +27,8 @@ export const models: Model[] = [
 export function selectedModel(settings: Settings) {
   // Old selections were routed via OpenCode. Never silently send those chats to a different service.
   return models.find(m => m.id === settings.model && m.provider === (settings.selection?.provider ?? 'opencode'))
+}
+
+export function needsCredential(model: Model) {
+  return !(model.provider === 'opencode' && model.id === OPENCODE_FREE_MODEL)
 }

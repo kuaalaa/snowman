@@ -18,7 +18,9 @@ impl Provider {
             return false;
         }
         match self {
-            Self::Opencode => id == crate::inference::DEFAULT_MODEL,
+            Self::Opencode => {
+                id == crate::inference::DEFAULT_MODEL || id == crate::inference::CONSOLE_MODEL
+            }
             Self::Anthropic => id.starts_with("claude-"),
             Self::Codex => id.starts_with("gpt-"),
         }
@@ -30,6 +32,7 @@ mod tests {
     use super::Provider::*;
     #[test]
     fn rejects_cross_provider_requests() {
+        assert!(Opencode.accepts("deepseek-v4.1-flash-free"));
         assert!(Opencode.accepts("deepseek-v4.1-flash"));
         assert!(!Opencode.accepts("claude-opus-5-5"));
         assert!(Anthropic.accepts("claude-sonnet-5-5"));
@@ -37,5 +40,6 @@ mod tests {
         assert!(Codex.accepts("gpt-6.3-astra"));
         assert!(!Codex.accepts("gpt-5 --help"));
         assert!(!Codex.accepts("deepseek-v4.1-flash"));
+        assert!(!Codex.accepts("deepseek-v4.1-flash-free"));
     }
 }

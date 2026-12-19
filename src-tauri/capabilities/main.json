@@ -1,6 +1,6 @@
 {
   "identifier": "main",
   "description": "Local workspace UI",
-  "windows": ["main"],
+  "windows": ["main", "island"],
   "permissions": ["core:event:default"]
 }

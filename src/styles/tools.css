@@ -27,6 +27,19 @@
 .account { padding: 0 0 10px; }
 .account .setting-row { border-bottom: 0; }
 .account-status { display: block; color: var(--muted); font-size: 11px; max-width: 150px; text-align: right; }
+.account-status.is-error { color: light-dark(#a01d13, #ff9c94); }
+.codex-accounts { display: grid; gap: 8px; margin: 2px 0 12px; min-width: 0; }
+.codex-account { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); min-width: 0; }
+.codex-account.is-active { border-color: var(--focus); }
+.codex-account-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.codex-account-head strong { font-size: .92em; overflow-wrap: anywhere; }
+.codex-account-meta { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.codex-account > small { color: var(--muted); font-size: 11px; }
+.badge { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid var(--line); border-radius: 99px; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.badge.is-ok { color: light-dark(#116329, #7ee787); border-color: color-mix(in srgb, currentColor 35%, var(--line)); }
+.codex-account-form { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+.codex-account-form input { flex: 1 1 190px; }
+.codex-accounts .account-status { text-align: left; max-width: none; }
 .settings-body > .actions { margin-top: 12px; }
 .about { padding-top: 14px; }
 .about h2 { margin: 6px 0; }
@@ -71,6 +84,21 @@
 .dialog::backdrop { background: #16161448; }
 .dialog-body { padding: 12px; }
 .dialog-body > header { display: flex; justify-content: space-between; align-items: center; margin: 0 0 9px 3px; }
+.hold-delete {
+  position: relative; isolation: isolate; overflow: hidden; min-width: 118px;
+  border-color: color-mix(in srgb, light-dark(#b42318, #ff7b72) 42%, var(--line));
+  color: light-dark(#a01d13, #ff9c94);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.hold-delete::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; width: 0;
+  background: color-mix(in srgb, light-dark(#b42318, #ff7b72) 24%, transparent);
+  transition: width .16s ease;
+}
+.hold-delete:hover:not(:disabled) { background: color-mix(in srgb, light-dark(#b42318, #ff7b72) 8%, transparent); }
+.hold-delete.is-holding::before { width: 100%; transition-duration: var(--hold-ms, 1.3s); transition-timing-function: linear; }
+.hold-delete.is-holding { transform: translateY(0); }
+.hold-delete:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .palette-input { width: 100%; }
 .palette-list { max-height: 300px; overflow: auto; margin-top: 9px; }
 .palette-list p { padding: 10px; }
@@ -79,3 +107,20 @@
 .upload { position: relative; border: 1px solid transparent; border-radius: 7px; padding: 7px 11px; cursor: pointer; }
 .upload:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .upload input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.codex-preview { max-height: 44vh; overflow-y: auto; padding: 4px 8px; }
+.codex-preview p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 5px 0 15px; line-height: 1.55; }
+.codex-preview + p { font-size: 12px; margin: 10px 0; }
+.dialog .palette-list .nav span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialog .palette-list .nav small { margin-left: auto; flex-shrink: 0; }
+.access-options { display: grid; gap: 7px; font-size: 13px; line-height: 1.4; }
+.access-options label { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); padding: 9px; border-radius: 10px; cursor: pointer; }
+.access-options label:has(:checked) { border-color: var(--ink); background: var(--selected); }
+.access-options input { accent-color: var(--ink); }
+.access-options small, .access-options p, .path-notice { display: block; color: var(--muted); font-size: 12px; }
+.path-notice { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 7px; }
+.file-actions, .file-change { display: grid; gap: 9px; min-width: 0; overflow-wrap: anywhere; }
+.file-change { margin: 8px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.file-change > *, .file-actions > * { min-width: 0; }
+.file-change code, .file-actions small { color: var(--muted); font-size: 12px; }
+.file-change .diff { max-height: 32vh; overflow: auto; margin: 0; }
+.file-actions textarea { font: 12px/1.5 var(--mono); }

@@ -1,10 +1,13 @@
 pub mod accounts;
+pub mod analytics;
 pub mod catalog;
-mod codex;
+pub mod codex;
 pub mod files;
 pub mod inference;
+pub mod mullvad;
+pub mod opencode;
 pub mod store;
 pub mod terminal;
-
 pub mod usage;
+pub mod warp;
 pub use codex::limits as codex_limits;

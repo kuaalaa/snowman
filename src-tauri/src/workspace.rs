@@ -189,6 +189,38 @@ pub async fn choose_text(app: AppHandle, markdown: bool) -> Reply<Vec<Document>>
     .await
 }
 
+/// Paperclip picker for chat attachments: text and vision images together.
+#[tauri::command]
+pub async fn choose_attachment(app: AppHandle) -> Reply<Vec<serde_json::Value>> {
+    blocking(move || {
+        let Some(paths) = app
+            .dialog()
+            .file()
+            .set_title("Choose text or image files")
+            .add_filter(
+                "Text and images",
+                &[
+                    "md", "markdown", "txt", "log", "json", "csv", "tsv", "yaml", "yml", "toml",
+                    "xml", "html", "css", "js", "ts", "tsx", "jsx", "rs", "py", "sh", "c", "h",
+                    "cpp", "hpp", "go", "java", "png", "jpg", "jpeg", "gif", "webp",
+                ],
+            )
+            .add_filter("Images", &["png", "jpg", "jpeg", "gif", "webp"])
+            .blocking_pick_files()
+        else {
+            return Ok(Vec::new());
+        };
+        let mut attachments = Vec::new();
+        for path in paths.into_iter().take(8) {
+            attachments.push(serde_json::to_value(crate::access::attachment(
+                &path.into_path()?,
+            )?)?);
+        }
+        Ok(attachments)
+    })
+    .await
+}
+
 fn is_markdown(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())

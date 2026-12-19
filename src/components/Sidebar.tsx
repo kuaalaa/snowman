@@ -1,16 +1,13 @@
 import { useState } from 'react'
 import { Icon } from './Icon'
 import type { Chat, Project, Section } from '../lib/model'
+import type { SidebarItem } from '../lib/sidebar'
 
-const destinations: [Section, string][] = [
-  ['Projects', 'folder'], ['Documents', 'file'],
-  ['System prompts', 'prompt'], ['Skills', 'skill'], ['Extensions', 'extension'],
-]
-
-export function Sidebar({ section, chats, projects, active, search, select, manage, resize, width, navigate, newChat }: {
-  section: Section; chats: Chat[]; projects: Project[]; active?: string;
+export function Sidebar({ codex, section, chats, projects, active, search, select, manage, resize, width, navigate, newChat, items }: {
+  codex: () => void; section: Section; chats: Chat[]; projects: Project[]; active?: string;
   navigate: (section: Section) => void; newChat: () => void; search: () => void; select: (chat: Chat) => void;
   manage: (chat: Chat) => void; resize: (width: number) => void; width: number;
+  items: SidebarItem[];
 }) {
   const [archived, setArchived] = useState(false)
   const visible = chats.filter(chat => !!chat.archived === archived)
@@ -19,9 +16,9 @@ export function Sidebar({ section, chats, projects, active, search, select, mana
   return <aside className="sidebar" id="conversation-history" style={{ width }} aria-label="Conversation history">
     <button className="nav create-chat" aria-current={section === 'Chat' && !active ? 'page' : undefined} onClick={newChat}><Icon name="compose" />New chat<kbd>Ctrl N</kbd></button>
     <nav className="destinations" aria-label="Workspace navigation">
-      {destinations.map(([title, icon]) => <button className="nav" key={title}
-        aria-current={section === title ? 'page' : undefined} onClick={() => navigate(title)}>
-        <Icon name={icon} />{title}
+      {items.map(item => <button className="nav" key={item.id}
+        aria-current={section === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}>
+        <Icon name={item.icon} />{item.label}
       </button>)}
     </nav>
     <header className="history-header">
@@ -30,6 +27,7 @@ export function Sidebar({ section, chats, projects, active, search, select, mana
     </header>
     <div className="history-tabs" role="group" aria-label="Conversation filters">
       <button aria-pressed={!archived} onClick={() => setArchived(false)}>Recent</button>
+      <button onClick={codex}>Codex</button>
       <button aria-pressed={archived} onClick={() => setArchived(true)}>Archived</button>
     </div>
     <div className="recent">

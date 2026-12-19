@@ -24,7 +24,3 @@ export function Winter() {
     <Logo size={56} />
   </div>
 }
-
-export function Skeleton({ label }: { label: string }) {
-  return <div role="status" aria-label={label} className="skeleton"><i /><i /><i /></div>
-}

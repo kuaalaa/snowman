@@ -1,0 +1,5 @@
+ALTER TABLE warp_config ADD COLUMN provider TEXT NOT NULL DEFAULT 'warp';
+ALTER TABLE warp_config ADD COLUMN mullvad_port INTEGER NOT NULL DEFAULT 40010;
+ALTER TABLE warp_config ADD COLUMN mullvad_country TEXT NOT NULL DEFAULT '';
+ALTER TABLE warp_config ADD COLUMN mullvad_city TEXT NOT NULL DEFAULT '';
+ALTER TABLE warp_config ADD COLUMN mullvad_server TEXT NOT NULL DEFAULT '';

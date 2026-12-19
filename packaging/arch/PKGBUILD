@@ -3,7 +3,7 @@ pkgver=0.1.0
 pkgrel=1
 pkgdesc='Desktop workspace for coding with AI'
 arch=('x86_64' 'aarch64')
-depends=('webkit2gtk-4.1' 'gtk3' 'dbus' 'xdg-utils')
+depends=('webkit2gtk-4.1' 'gtk3' 'gtk-layer-shell' 'libappindicator' 'libpulse' 'dbus' 'xdg-utils')
 makedepends=('cargo' 'nodejs' 'pnpm' 'pkgconf')
 source=()
 

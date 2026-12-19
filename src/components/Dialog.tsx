@@ -6,7 +6,7 @@ export function Dialog({ title, children, close }: { title: string; children: Re
   useEffect(() => { ref.current?.showModal() }, [])
   return <dialog ref={ref} className="dialog" aria-label={title} onCancel={event => { event.preventDefault(); close() }}
     onClick={event => { if (event.target === ref.current) close() }}>
-    <div className="dialog-body"><header><strong>{title}</strong><button className="icon" title="Close dialog" aria-label="Close dialog" onClick={close}><Icon name="close" /></button></header>{children}</div>
+    <div className="dialog-body"><header><strong>{title}</strong><button type="button" className="icon" title="Close dialog" aria-label="Close dialog" onClick={close}><Icon name="close" /></button></header>{children}</div>
   </dialog>
 }
 

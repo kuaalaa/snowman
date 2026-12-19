@@ -10,6 +10,20 @@
 .sidebar button.nav { padding: 9px 11px; border-radius: 9px; gap: 11px; }
 .sidebar .nav[aria-current=page] { color: var(--ink); background: var(--selected); }
 .sidebar button.preferences { width: auto; margin: 8px 11px 0; }
+.sidebar-settings-intro { font-size: 12px; line-height: 1.55; margin-bottom: 12px; }
+.sidebar-custom-list { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.sidebar-custom-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.sidebar-custom-row:last-child { border-bottom: 0; }
+.sidebar-custom-row.is-hidden .sidebar-custom-icon, .sidebar-custom-row.is-hidden .sidebar-custom-label { opacity: .55; }
+.sidebar-custom-icon { display: grid; place-items: center; width: 29px; height: 29px; flex: none; border-radius: 8px; background: var(--selected); color: var(--muted); }
+.sidebar-custom-label { flex: 1; min-width: 0; }
+.sidebar-custom-label strong { display: block; font-size: .9em; font-weight: 560; }
+.sidebar-custom-label small { display: block; margin-top: 2px; color: var(--muted); font-size: 10.5px; }
+.sidebar-custom-actions { display: flex; align-items: center; gap: 3px; flex: none; }
+.sidebar-custom-actions .icon { width: 27px; height: 27px; min-height: 27px; border-radius: 7px; }
+.sidebar-custom-actions .icon:hover:not(:disabled) { background: var(--selected); color: var(--ink); }
+.sidebar-custom-actions .switch { margin-left: 6px; }
+.sidebar-custom-reset { margin-top: 10px; }
 .sidebar .recent { flex: 1 1 80px; min-height: 44px; }
 .history-header { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 16px 15px 8px 21px; }
 .history-header h2 { font-size: .86em; font-weight: 570; color: var(--muted); }
@@ -76,9 +90,8 @@
 .winter { position: relative; width: 210px; height: 72px; }
 .winter svg { width: 100%; }
 .winter .logo { position: absolute; top: 7px; left: calc(50% - 28px); }
-.thread-heading { display: flex; align-items: center; justify-content: space-between; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
-.session-heading h1, .thread-heading h1 { font-size: clamp(25px, 2.2vw, 32px); font-weight: 555; letter-spacing: -.045em; line-height: 1.15; overflow-wrap: anywhere; }
-.thread-heading h1 { font-size: 1.3em; }
+.thread-heading { display: flex; align-items: center; justify-content: flex-end; padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+.session-heading h1 { font-size: clamp(25px, 2.2vw, 32px); font-weight: 555; letter-spacing: -.045em; line-height: 1.15; overflow-wrap: anywhere; }
 .session-heading > span, .thread-heading > span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .84em; }
 .compose-area { width: var(--column); margin: 0 auto 22px; position: relative; flex: none; }
 .composer {
@@ -110,9 +123,6 @@
 .message .markdown { overflow-wrap: anywhere; }
 .message-actions { display: flex; gap: 2px; margin-top: 5px; }
 .message textarea { width: 100%; }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.chips span { display: inline-flex; align-items: center; gap: 3px; background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-radius: 5px; font-size: 11px; padding: 2px 6px; }
-.chips .icon { width: 20px; height: 19px; min-height: 19px; }
 .partial { font-size: 11px; color: var(--muted); padding: 0 4px; }
 .recording { color: var(--delta-remove); }
 .toast { z-index: 6; position: absolute; top: 62px; right: 16px; max-width: min(485px, 95%); display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; background: var(--raised); box-shadow: 0 6px 25px #0d0c111c; }
@@ -170,3 +180,29 @@
 .slash-menu span { font-size: 12px; }
 .usage { display: grid; gap: 14px; padding: 6px; font-size: 13px; }
 .usage section { display: grid; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+
+.snow-wave { display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 21px; }
+.snow-wave i { display: block; width: 2px; border-radius: 2px; background: currentColor; transition: height 80ms linear; }
+.live-status { display: flex; align-items: center; gap: 9px; padding: 4px 6px; color: var(--muted, #b9cfdf); font-size: 12px; }
+.live-status button { margin-left: auto; font-size: 11px; min-height: 24px; padding: 2px 6px; }
+.live-mic { display: grid; place-items: center; border: none; border-radius: 16px; padding: 0 6px; background: transparent; }
+.live-mic.active, .live-status .snow-wave { color: #e96b66; }
+.composer-tools:has(.live-mic) .model-button { max-width: calc(100% - 157px); }
+
+.attachment-list { display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; padding: 3px 0; }
+.composer > .attachment-list, .island-panel > .attachment-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; flex: none; }
+.island-panel > .attachment-list { padding: 5px 2px 8px; }
+.attachment-card { max-width: 100%; width: 192px; flex: none; display: flex; align-items: center; gap: 3px; padding: 3px 5px 3px 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+.attachment-card .attachment-open { flex: 1; min-width: 0; padding: 6px; border: 0; border-radius: 9px; background: transparent; display: flex; align-items: center; gap: 9px; text-align: left; }
+.attachment-open > svg { color: var(--muted); }
+.attachment-open span { min-width: 0; display: grid; gap: 2px; }
+.attachment-open strong { font-size: 12px; font-weight: 570; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-open small { font-size: 11px; color: var(--muted); }
+.attachment-card .icon { width: 23px; height: 23px; min-height: 23px; flex-basis: 23px; border-radius: 50%; }
+.attachment-thumb { width: 32px; height: 32px; flex: none; object-fit: cover; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); }
+.attachment-preview { max-height: 55vh; margin: 0; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.55; background: var(--surface); border-radius: 9px; }
+.attachment-image-preview { display: block; max-width: 100%; max-height: 55vh; margin: 0 auto; border-radius: 9px; object-fit: contain; }
+.attachment-list .dialog-body > header strong { overflow-wrap: anywhere; min-width: 0; }
+[data-file-drop=true] { position: relative; }
+[data-file-drop=true]::after { content: 'Drop files to attach'; position: absolute; inset: 8px; z-index: 10; pointer-events: none; display: grid; place-items: center; color: var(--ink); background: color-mix(in srgb, var(--canvas) 94%, transparent); border: 1px dashed var(--muted); border-radius: 18px; font-weight: 550; }
+.island-pill[data-file-drop=true]::after { inset: 2px; background: var(--canvas); }

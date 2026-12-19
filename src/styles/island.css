@@ -1,0 +1,68 @@
+html:has(.island-pill, .island-panel) { background: transparent; }
+.island-pill, .island-panel {
+  color-scheme: light dark;
+  --canvas: light-dark(#fff, #080808);
+  --ink: light-dark(#111, #fafafa);
+  --surface: light-dark(#f5f5f5, #191919);
+  --raised: light-dark(#fff, #141414);
+  --muted: light-dark(#626262, #aaa);
+  --line: light-dark(#0002, #fff2);
+  --selected: light-dark(#0000000e, #ffffff14);
+  --hover: var(--selected);
+  --focus: var(--ink);
+  --inverse: var(--canvas);
+  --button: var(--ink);
+  --mono: ui-monospace, monospace;
+  --invert: 0;
+  width: 100vw; height: 100vh; display: flex; overflow: hidden;
+  background: var(--canvas); color: var(--ink);
+  border: 1px solid var(--line); font-size: 13px;
+}
+:is(.island-panel,.island-pill)[data-theme=dark] { color-scheme: dark; --invert: 1; }
+:is(.island-panel,.island-pill)[data-theme=light] { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :is(.island-panel,.island-pill)[data-theme=system] { --invert: 1; }
+}
+.island-pill { padding: 3px; align-items: center; border-radius: 99px; }
+.island-pill button, .island-panel > header button, .island-panel > form > button {
+  border: none; background: transparent; border-radius: 99px; display: inline-flex;
+  align-items: center; justify-content: center; gap: 7px; padding: 0;
+  height: 32px; width: 32px; flex: none; color: var(--ink);
+}
+.island-pill button:first-child { flex: 1; font-weight: 550; letter-spacing: -.025em; }
+.island-pill button.live-mic { width: 43px; background: var(--surface); }
+.island-pill .snow-wave.live { color: var(--ink); }
+.island-pill[data-state=unread] button:first-child { font-size: 12px; }
+.island-panel { flex-direction: column; padding: 10px; border-radius: 23px; }
+.island-panel > header, .island-panel > form { display: flex; align-items: center; gap: 6px; }
+.island-panel > header { padding: 0 0 8px 5px; border-bottom: 1px solid var(--line); }
+.island-panel > header strong, .island-panel > header small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.island-panel > header strong { max-width: 48%; letter-spacing: -.025em; }
+.island-panel > header small { color: var(--muted); flex: 1; margin-left: 4px; }
+.island-log { flex: 1; overflow-y: auto; padding: 12px 7px; overflow-wrap: anywhere; scrollbar-width: thin; }
+.island-empty { display: grid; align-content: center; justify-items: center; gap: 7px; min-height: 100%; color: var(--muted); font-size: 12px; }
+.island-empty strong { font-size: 17px; letter-spacing: -.035em; color: var(--ink); }
+.island-log article { margin-bottom: 14px; }
+.island-log .user { width: fit-content; max-width: 88%; margin-left: auto; padding: 7px 12px; background: var(--surface); border-radius: 16px 16px 4px 16px; }
+.island-log .assistant .icon { width: 24px; height: 24px; margin-top: 4px; }
+.island-log [role=alert] { padding: 8px; border-left: 2px solid currentColor; }
+.island-panel > form { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 21px; padding: 5px 6px 5px 12px; }
+.island-panel > form:focus-within { border-color: var(--muted); }
+.island-panel textarea { flex: 1; field-sizing: content; max-height: 90px; outline: none; border: 0; padding: 4px 0; resize: none; background: transparent; }
+.island-panel > form > button:not(.live-mic, .attach), .island-pill button.live-mic.active, .island-panel > form > button.live-mic.active { background: var(--ink); color: var(--canvas); }
+.island-panel .live-status .snow-wave { color: var(--ink); }
+.island-panel .slash-menu { max-height: 225px; }
+.island-panel .slash-menu button { min-height: 34px; padding: 7px; gap: 7px; }
+.island-panel .slash-menu strong { min-width: 85px; }
+.island-panel .slash-menu span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.island-panel .dialog { max-height: 90vh; }
+.island-panel .markdown { filter: grayscale(1); }
+@media (prefers-reduced-motion: no-preference) {
+  .island-panel { animation: island-open .14s ease-out; transform-origin: top center; }
+  .island-pill[data-state=busy] i { animation: island-beat .65s ease-in-out infinite alternate; }
+  @keyframes island-open { from { opacity: .6; transform: scale(.98); } }
+  @keyframes island-beat { from { transform: scaleY(.36); } to { transform: scaleY(1.14); } }
+}
+.island-live { display: grid; gap: 5px; padding: 4px 0; }
+.island-live .live-thinking { margin: 0; max-height: 150px; overflow: auto; }
+.island-live .live-activity { margin: 0; }

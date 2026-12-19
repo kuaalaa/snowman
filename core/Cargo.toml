@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 anyhow = "1"
+base64 = "0.22"
 futures-util = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream", "multipart"] }
 serde = { version = "1", features = ["derive"] }
@@ -13,7 +14,7 @@ sha2 = "0.10"
 similar = "2.7"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate"] }
 tempfile = "3"
-tokio = { version = "1", features = ["io-util", "process", "rt-multi-thread", "sync", "time", "macros"] }
+tokio = { version = "1", features = ["io-util", "net", "process", "rt-multi-thread", "sync", "time", "macros"] }
 tokio-util = "0.7"
 walkdir = "2.5"
 

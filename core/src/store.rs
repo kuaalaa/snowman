@@ -44,6 +44,24 @@ pub async fn open(path: &Path) -> Result<SqlitePool> {
     sqlx::query("INSERT OR IGNORE INTO schema_migrations VALUES (2)")
         .execute(&mut *tx)
         .await?;
+    sqlx::query(include_str!("../migrations/003_analytics_warp.sql"))
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT OR IGNORE INTO schema_migrations VALUES (3)")
+        .execute(&mut *tx)
+        .await?;
+    let migrated_mullvad: Option<i64> =
+        sqlx::query_scalar("SELECT version FROM schema_migrations WHERE version = 4")
+            .fetch_optional(&mut *tx)
+            .await?;
+    if migrated_mullvad.is_none() {
+        sqlx::query(include_str!("../migrations/004_egress_mullvad.sql"))
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("INSERT INTO schema_migrations VALUES (4)")
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
     Ok(pool)
 }

@@ -3681,6 +3681,9 @@ name = "snowman"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
+ "futures-util",
+ "gtk",
  "serde",
  "serde_json",
  "snowman-core",
@@ -3688,6 +3691,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tempfile",
  "tokio",
  "tokio-util",
 ]
@@ -3697,6 +3701,7 @@ name = "snowman-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "futures-util",
  "keyring",
  "reqwest 0.12.28",

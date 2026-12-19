@@ -1,10 +1,10 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
-import { useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { Icon } from './Icon'
 
 let syntax: Promise<typeof import('../lib/highlight')> | undefined
-export function Markdown({ text, live = false }: { text: string; live?: boolean }) {
+export const Markdown = memo(function Markdown({ text, live = false }: { text: string; live?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const html = useMemo(() => DOMPurify.sanitize(marked.parse(text, { async: false, gfm: true }), {
     USE_PROFILES: { html: true },
@@ -38,7 +38,7 @@ export function Markdown({ text, live = false }: { text: string; live?: boolean 
       const link = (event.target as HTMLElement).closest('a')
       if (link) event.preventDefault()
     }} />
-}
+})
 export function Copy({ text, onError }: { text: string; onError: (error: unknown) => void }) {
   return <button className="icon" title="Copy message" aria-label="Copy message" onClick={() => void navigator.clipboard.writeText(text).catch(onError)}><Icon name="copy" /></button>
 }

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import { invoke, errorText } from '../lib/native'
-import { Skeleton } from './Winter'
 import { Icon } from './Icon'
 
 export function ProjectFiles({ id, flush, attach }: {
@@ -19,7 +18,7 @@ export function ProjectFiles({ id, flush, attach }: {
       <Icon name="clip" />Browse and attach<Icon name={open ? 'down' : 'chevron'} size={14} />
     </button>
     {open && <>
-      {!data && !error && <Skeleton label="Reading project files" />}
+      {!data && !error && <small role="status" className="live-wait"><i className="live-dot" />Reading project files…</small>}
       {error && <small role="alert">{errorText(error)}</small>}
       {data && <div className="context-files" aria-busy={isValidating}>
         {!data.length && <small>No files found</small>}

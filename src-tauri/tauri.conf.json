@@ -32,6 +32,6 @@
     "icon": ["icons/icon.png", "icons/icon.ico"],
     "category": "DeveloperTool",
     "shortDescription": "A quiet workspace for coding with AI",
-    "linux": { "deb": { "depends": ["libwebkit2gtk-4.1-0", "libsecret-1-0"] } }
+    "linux": { "deb": { "depends": ["libwebkit2gtk-4.1-0", "libsecret-1-0", "libgtk-layer-shell0", "pulseaudio-utils", "libayatana-appindicator3-1"] } }
   }
 }

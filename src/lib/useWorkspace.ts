@@ -17,9 +17,15 @@ export function useWorkspace() {
     })
     load.then(snapshot => {
       if (!mounted) return
+      const stored = loadData(snapshot.data)
+      // Dictation now runs through Handy. Migrate the old Web Speech-era
+      // selection so the microphone button does not stay on the retired provider.
+      const loaded = stored.settings.voice as string === 'openai'
+        ? { ...stored, settings: { ...stored.settings, voice: 'handy' as const } }
+        : stored
       revision.current = snapshot.revision
-      current.current = loadData(snapshot.data)
-      setData(current.current)
+      current.current = loaded
+      setData(loaded)
       setReady(true)
     }).catch(error => { if (mounted) setLoadError(errorText(error)) })
     return () => { mounted = false }

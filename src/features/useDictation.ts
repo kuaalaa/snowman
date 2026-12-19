@@ -10,13 +10,25 @@ type Recognition = {
   start(): void; stop(): void; abort(): void;
 }
 
-export function useDictation(settings: Settings, append: (text: string) => void, onError: (error: unknown) => void) {
+export function useDictation(settings: Settings, append: (text: string) => boolean, onError: (error: unknown) => void, scope?: string) {
   const [status, setStatus] = useState<'idle' | 'requesting' | 'recording' | 'transcribing'>('idle')
   const [partial, setPartial] = useState('')
   const stop = useRef<() => void>(() => {})
   const cleanup = useRef<() => void>(() => {})
   const generation = useRef(0)
-  useEffect(() => () => { generation.current++; cleanup.current() }, [])
+  useEffect(() => {
+    setStatus('idle'); setPartial('')
+    const cancel = () => {
+      generation.current++
+      cleanup.current()
+      cleanup.current = () => {}
+    }
+    const subscription = window.__TAURI__?.event?.listen('workspace-hidden', () => {
+      cancel()
+      setStatus('idle'); setPartial('')
+    })
+    return () => { cancel(); void subscription?.then(unlisten => unlisten()) }
+  }, [scope])
   async function toggle() {
     if (status === 'recording') { stop.current(); return }
     if (status !== 'idle' || settings.voice === 'off') return
@@ -34,14 +46,17 @@ export function useDictation(settings: Settings, append: (text: string) => void,
         recognition.lang = navigator.language
         recognition.onresult = event => {
           if (!valid()) return
-          let final = ''
           let interim = ''
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const result = event.results[i]
-            if (result.isFinal) final += result[0].transcript
-            else interim += result[0].transcript
+            if (!result.isFinal) interim += result[0].transcript
+            else if (append(result[0].transcript)) {
+              finish()
+              generation.current++
+              recognition.abort()
+              return
+            }
           }
-          if (final.trim()) append(final.trim())
           setPartial(interim)
         }
         recognition.onerror = event => { if (valid()) { onError('Dictation: ' + event.error); finish() } }
@@ -70,7 +85,7 @@ export function useDictation(settings: Settings, append: (text: string) => void,
         setStatus('transcribing')
         const mime = recorder.mimeType || chunks[0]?.type || ''
         void new Blob(chunks, { type: mime }).arrayBuffer()
-          .then(buffer => invoke('transcribe', { audio: Array.from(new Uint8Array(buffer)), mime }))
+          .then(buffer => invoke('transcribe_handy', { audio: Array.from(new Uint8Array(buffer)), mime }))
           .then(text => { if (valid() && text.trim()) append(text.trim()) })
           .catch(error => { if (valid()) onError(error) })
           .finally(finish)

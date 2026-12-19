@@ -9,6 +9,8 @@ use std::{
 use walkdir::WalkDir;
 
 const LIMIT: u64 = 512 * 1024;
+/// Direct agent tools read and write larger files than the attachment UI.
+pub const TOOL_LIMIT: u64 = 16 * 1024 * 1024;
 
 #[derive(Serialize)]
 pub struct Document {
@@ -19,6 +21,10 @@ pub struct Document {
 
 fn version(text: &str) -> String {
     format!("{:x}", Sha256::digest(text.as_bytes()))
+}
+
+pub fn is_private_name(name: &str) -> bool {
+    private(name)
 }
 
 fn private(name: &str) -> bool {
@@ -86,18 +92,27 @@ pub fn resolve(root: &Path, relative: &str) -> Result<PathBuf> {
 }
 
 pub fn read(path: &Path) -> Result<Document> {
+    read_with(path, LIMIT)
+}
+
+pub fn read_tool(path: &Path) -> Result<Document> {
+    read_with(path, TOOL_LIMIT)
+}
+
+fn read_with(path: &Path, limit: u64) -> Result<Document> {
     let meta = fs::symlink_metadata(path)?;
     ensure!(
-        meta.is_file() && !meta.file_type().is_symlink() && meta.len() <= LIMIT,
-        "Select a regular text file under 512 KiB"
+        meta.is_file() && !meta.file_type().is_symlink() && meta.len() <= limit,
+        "Select a regular text file under {}",
+        size_label(limit)
     );
     let mut text = String::new();
     fs::File::open(path)?
-        .take(LIMIT + 1)
+        .take(limit + 1)
         .read_to_string(&mut text)
         .context("File must contain UTF-8 text")?;
     ensure!(
-        text.len() as u64 <= LIMIT && !text.contains('\0'),
+        text.len() as u64 <= limit && !text.contains('\0'),
         "File is too large or binary"
     );
     Ok(Document {
@@ -107,11 +122,31 @@ pub fn read(path: &Path) -> Result<Document> {
     })
 }
 
+fn size_label(limit: u64) -> String {
+    if limit % (1024 * 1024) == 0 {
+        format!("{} MiB", limit / (1024 * 1024))
+    } else {
+        format!("{} KiB", limit / 1024)
+    }
+}
+
 pub fn save(path: &Path, text: &str, expected: Option<&str>) -> Result<Document> {
-    ensure!(text.len() as u64 <= LIMIT, "File exceeds 512 KiB");
+    save_with(path, text, expected, LIMIT)
+}
+
+pub fn save_tool(path: &Path, text: &str, expected: Option<&str>) -> Result<Document> {
+    save_with(path, text, expected, TOOL_LIMIT)
+}
+
+fn save_with(path: &Path, text: &str, expected: Option<&str>, limit: u64) -> Result<Document> {
+    ensure!(
+        text.len() as u64 <= limit,
+        "File exceeds {}",
+        size_label(limit)
+    );
     if let Some(expected) = expected {
         ensure!(
-            read(path)?.version == expected,
+            read_with(path, limit)?.version == expected,
             "File changed on disk. Reopen it before saving."
         );
     }
@@ -120,7 +155,7 @@ pub fn save(path: &Path, text: &str, expected: Option<&str>) -> Result<Document>
     draft.write_all(text.as_bytes())?;
     if let Some(expected) = expected {
         ensure!(
-            read(path)?.version == expected,
+            read_with(path, limit)?.version == expected,
             "File changed on disk. Reopen it before saving."
         );
         draft
@@ -134,10 +169,25 @@ pub fn save(path: &Path, text: &str, expected: Option<&str>) -> Result<Document>
             .persist_noclobber(path)
             .context("The file already exists or could not be created")?;
     }
-    read(path)
+    read_with(path, limit)
 }
 
 pub fn list(root: &Path, query: &str, ignored: &[String]) -> Vec<String> {
+    list_with(root, query, ignored, 500, 30_000)
+}
+
+/// Agent file listing: wider walk and result caps than the sidebar picker.
+pub fn list_tool(root: &Path, query: &str) -> Vec<String> {
+    list_with(root, query, &[], 5_000, 200_000)
+}
+
+fn list_with(
+    root: &Path,
+    query: &str,
+    ignored: &[String],
+    max_results: usize,
+    max_entries: usize,
+) -> Vec<String> {
     let query = query.to_lowercase();
     WalkDir::new(root)
         .max_depth(12)
@@ -151,7 +201,7 @@ pub fn list(root: &Path, query: &str, ignored: &[String]) -> Vec<String> {
                     && !["node_modules", "target", "dist", ".venv"].contains(&name.as_ref())
                     && !ignored.iter().any(|ignored| ignored == &name))
         })
-        .take(30_000)
+        .take(max_entries)
         .filter_map(|entry| entry.ok())
         .filter(|entry| entry.file_type().is_file())
         .filter_map(|entry| {
@@ -162,7 +212,7 @@ pub fn list(root: &Path, query: &str, ignored: &[String]) -> Vec<String> {
                 .map(|p| p.to_string_lossy().replace('\\', "/"))
         })
         .filter(|path| path.to_lowercase().contains(&query))
-        .take(500)
+        .take(max_results)
         .collect()
 }
 

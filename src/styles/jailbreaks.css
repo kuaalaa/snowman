@@ -1,0 +1,31 @@
+.jailbreaks-page .page-title { margin-bottom: 10px; }
+.jailbreak-current { font-size: 12px; line-height: 1.5; margin-bottom: 16px; }
+.jailbreak-current strong { color: var(--ink); font-weight: 560; }
+.jailbreak-split { min-height: 420px; }
+.jailbreak-split > aside { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.jailbreak-nav { width: 100%; display: grid; gap: 2px; text-align: left; border-radius: 8px; padding: 7px 9px; }
+.jailbreak-nav.selected { background: var(--selected); color: var(--ink); }
+.jailbreak-nav-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.jailbreak-nav-name svg { color: var(--muted); }
+.jailbreak-nav small { margin-left: 0; color: var(--muted); font-size: 10.5px; font-weight: 450; }
+.jailbreak-source { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; }
+.jailbreak-editor { min-height: 230px; resize: vertical; font-family: var(--mono); font-size: .86em; line-height: 1.55; }
+.jailbreak-active { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 5px 9px; border-radius: 8px; background: var(--selected); font-size: 11.5px; font-weight: 520; }
+.jailbreak-models { display: grid; gap: 12px; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.jailbreak-models > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.jailbreak-models h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.jailbreak-models p { margin-top: 3px; font-size: 11.5px; line-height: 1.45; }
+.jailbreak-clear { flex: none; min-height: 26px; padding: 2px 6px; font-size: 11px; color: var(--muted); }
+.jailbreak-clear:hover:not(:disabled) { color: var(--ink); }
+.jailbreak-provider { display: grid; gap: 6px; }
+.jailbreak-provider > strong { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.jailbreak-model-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.jailbreak-model { display: grid; gap: 2px; text-align: left; min-width: 0; padding: 7px 9px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; }
+.jailbreak-model span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 555; }
+.jailbreak-model small { color: var(--muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jailbreak-model:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
+.jailbreak-model.is-assigned { border-color: var(--ink); background: var(--selected); box-shadow: inset 0 0 0 1px var(--ink); }
+.jailbreak-model.is-assigned small { color: var(--ink); }
+@media (max-width: 760px) {
+  .jailbreak-model-grid { grid-template-columns: minmax(0, 1fr); }
+}

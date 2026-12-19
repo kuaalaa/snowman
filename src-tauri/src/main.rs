@@ -27,9 +27,13 @@ const MAX_PARALLEL_TOOL_CALLS: usize = 8;
 // Once OpenCode's free gateway rejects Mullvad's shared SOCKS5 exits, skip the
 // repeated Mullvad rotation attempts until the user changes or reconnects egress.
 static MULLVAD_FREE_LIMIT_FALLBACK: AtomicBool = AtomicBool::new(false);
+// Shared proxy exits can be rate-limited while the system route still works.
+// Remember when the direct route succeeds so later messages skip the quota-burnt proxy.
+static FREE_MODEL_DIRECT: AtomicBool = AtomicBool::new(false);
 
 fn clear_egress_fallback() {
     MULLVAD_FREE_LIMIT_FALLBACK.store(false, Ordering::Relaxed);
+    FREE_MODEL_DIRECT.store(false, Ordering::Relaxed);
 }
 
 async fn free_model_warp_fallback(
@@ -362,7 +366,9 @@ async fn stream_chat(
     let result: anyhow::Result<usage::Usage> = async {
         let route_warp = request.uses_free_model() && egress.enabled && egress.route_free_model;
         let mut warp_fallback_tried = false;
-        if route_warp {
+        let mut direct_mode = route_warp && FREE_MODEL_DIRECT.load(Ordering::Relaxed);
+        let mut direct_allowed = route_warp;
+        if route_warp && !direct_mode {
             if egress.provider == warp::Provider::Mullvad
                 && MULLVAD_FREE_LIMIT_FALLBACK.load(Ordering::Relaxed)
             {
@@ -429,6 +435,9 @@ async fn stream_chat(
                 .await;
                 let error = match attempt {
                     Ok(usage) => {
+                        if direct_mode {
+                            FREE_MODEL_DIRECT.store(true, Ordering::Relaxed);
+                        }
                         let mut tail = String::new();
                         filter.finish(&mut |part| tail.push_str(part));
                         if !tail.is_empty() {
@@ -460,10 +469,93 @@ async fn stream_chat(
                     );
                 }
                 let Some(limit) = snowman_core::opencode::free_limit(&error) else {
+                    if direct_mode {
+                        FREE_MODEL_DIRECT.store(false, Ordering::Relaxed);
+                    }
                     return Err(error);
                 };
                 if token.is_cancelled() {
                     return Ok(Default::default());
+                }
+                if direct_allowed {
+                    if direct_mode {
+                        // The remembered system route hit its limit; fall back to the
+                        // configured proxy once before entering rotation.
+                        direct_mode = false;
+                        direct_allowed = false;
+                        FREE_MODEL_DIRECT.store(false, Ordering::Relaxed);
+                        let proxy = warp::ensure_ready(&state.pool, &egress, &token)
+                            .await
+                            .with_context(|| {
+                                format!(
+                                    "{} is not ready for the free model. Connect {} or disable egress routing in Settings → WARP.",
+                                    egress.provider.label(),
+                                    egress.provider.short_label()
+                                )
+                            })?;
+                        request.set_proxy(proxy);
+                        visible_any = false;
+                        send(StreamEvent::Reset)?;
+                        send(StreamEvent::Status {
+                            label: "System route rate-limited — retrying via configured egress".into(),
+                        })?;
+                        continue;
+                    }
+                    if route_warp {
+                        // Shared SOCKS5/WARP exits are often rate-limited while the
+                        // system route works, as when running OpenCode directly.
+                        direct_mode = true;
+                        direct_allowed = false;
+                        request.set_proxy(None);
+                        visible_any = false;
+                        let message = format!(
+                            "{} exits hit OpenCode's free limit; retrying through the system connection",
+                            egress.provider.short_label()
+                        );
+                        let _ = warp::record_event(
+                            &state.pool,
+                            "fallback",
+                            Some("direct-free-limit"),
+                            None,
+                            None,
+                            true,
+                            0,
+                            0,
+                            Some(&message),
+                        )
+                        .await;
+                        let _ = window.app_handle().emit(
+                            "warp-status",
+                            serde_json::json!({
+                                "stage": "fallback",
+                                "provider": "system",
+                                "from": egress.provider,
+                                "message": message,
+                            }),
+                        );
+                        send(StreamEvent::Reset)?;
+                        send(StreamEvent::Status {
+                            label: format!("{message}…"),
+                        })?;
+                        continue;
+                    }
+                }
+                if direct_mode {
+                    // The direct retry hit the same limit; restore the configured
+                    // proxy and let the rotation/fallback path take over.
+                    direct_mode = false;
+                    FREE_MODEL_DIRECT.store(false, Ordering::Relaxed);
+                    let proxy = warp::ensure_ready(&state.pool, &egress, &token)
+                        .await
+                        .with_context(|| {
+                            format!(
+                                "{} is not ready for the free model. Connect {} or disable egress routing in Settings → WARP.",
+                                egress.provider.label(),
+                                egress.provider.short_label()
+                            )
+                        })?;
+                    request.set_proxy(proxy);
+                    send(StreamEvent::Reset)?;
                 }
                 if !egress.enabled || !egress.auto_rotate || !egress.route_free_model {
                     let reason = if !egress.enabled {

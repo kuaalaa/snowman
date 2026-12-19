@@ -445,7 +445,7 @@ export function WarpSettings({ onError, embedded = false }: { onError?: (error: 
         </div>
         {catalogError && <p className="warp-inline-error"><Icon name="close" size={13} /><span>{catalogError}</span></p>}
         {!draft.mullvadCountry && !catalogError && !catalogLoading && <p className="warp-mullvad-hint">Pick a country first. A pinned server stays fixed and must be cleared before rotation; Any relay lets rotation switch inside the selection.</p>}
-        <p className="warp-mullvad-hint">OpenCode's free gateway can rate-limit Mullvad's shared SOCKS5 exit IPs. If rotation still returns the free limit, Snowman retries that request through Cloudflare WARP and logs the fallback under Egress activity below.</p>
+        <p className="warp-mullvad-hint">OpenCode's free gateway can rate-limit Mullvad's shared SOCKS5 exit IPs. If the selected exit returns the free limit, Snowman retries once through the system connection, then rotates or falls back to Cloudflare WARP and logs it under Egress activity below.</p>
         <p className={'warp-mullvad-system' + (systemConnected === false ? ' is-offline' : '')}>
           <Icon name={systemConnected ? 'wifi' : 'offline'} size={14} />
           <span>{systemConnected === true
